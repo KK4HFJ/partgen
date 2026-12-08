@@ -32,18 +32,48 @@ def profiles(material):
             pdir / _env(f"FILAMENT_{material}_INI", f"filament_{material.lower()}.ini")]
 
 
-def overrides(spec):
+BRIM_MM = 5
+
+
+def part_extents(stl):
+    """[x, y, z] size of an STL in mm, or None if the file isn't there."""
+    if not stl or not Path(stl).exists():
+        return None
+    import trimesh
+    return [float(v) for v in trimesh.load(stl).extents]
+
+
+def brim_mm(spec, extents=None):
+    """Brim width for one part. 'auto' adds one where a part is likely to lift: tall parts, parts that are
+    tall for their footprint (more leverage on the corners), and ASA, which warps."""
+    pr = spec.get("print", {})
+    mode = pr.get("brim", "auto")
+    if mode in ("on", "off"):
+        return BRIM_MM if mode == "on" else 0
+    material, _ = overrides(spec)
+    if material == "ASA":
+        return BRIM_MM
+    if not extents:
+        return 0
+    x, y, z = extents
+    return BRIM_MM if z >= 20 or z >= 0.5 * min(x, y) else 0
+
+
+def overrides(spec, extents=None):
     pr = spec.get("print", {})
     material = pr.get("material", "PLA")
     if pr.get("outdoor") and material == "PLA":
         material = "PETG"  # PLA creeps in sun and heat
     o = dict(STRENGTH[pr.get("strength", "normal")])
     o["support_material"] = 0  # both parts are designed support-free
+    if extents is not None:   # per part: the brim depends on the part's shape
+        o["brim_width"] = brim_mm(spec, extents)
+        o["brim_type"] = "outer_only"
     return material, o
 
 
-def build_cmd(spec, stl, gcode):
-    material, o = overrides(spec)
+def build_cmd(spec, stl, gcode, extents=None):
+    material, o = overrides(spec, extents if extents is not None else (part_extents(stl) or []))
     cmd = [_env("PRUSASLICER", "prusa-slicer"), "--export-gcode"]
     for ini in profiles(material):
         cmd += ["--load", str(ini)]
@@ -56,8 +86,8 @@ def build_cmd(spec, stl, gcode):
     return cmd + ["--output", str(gcode), str(stl)]
 
 
-def command_str(spec, stl, gcode):
-    return " ".join(shlex.quote(c) for c in build_cmd(spec, stl, gcode))
+def command_str(spec, stl, gcode, extents=None):
+    return " ".join(shlex.quote(c) for c in build_cmd(spec, stl, gcode, extents))
 
 
 STAT_KEYS = {
@@ -87,7 +117,8 @@ def slice_part(spec, stl, gcode, timeout=600):
     if missing:
         return {"ok": False, "error": "missing profile file(s): " + ", ".join(missing)}
     try:
-        r = subprocess.run(build_cmd(spec, stl, gcode), capture_output=True, text=True, timeout=timeout)
+        extents = part_extents(stl)
+        r = subprocess.run(build_cmd(spec, stl, gcode, extents), capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
         return {"ok": False, "error": f"PrusaSlicer not found at {_env('PRUSASLICER', 'prusa-slicer')}"}
     except subprocess.TimeoutExpired:
@@ -95,4 +126,5 @@ def slice_part(spec, stl, gcode, timeout=600):
     if r.returncode != 0 or not Path(gcode).exists():
         tail = (r.stderr or r.stdout or "").strip().splitlines()[-8:]
         return {"ok": False, "error": "PrusaSlicer failed: " + " | ".join(tail)}
-    return {"ok": True, "gcode": Path(gcode).name, "bytes": Path(gcode).stat().st_size, **gcode_stats(gcode)}
+    return {"ok": True, "gcode": Path(gcode).name, "bytes": Path(gcode).stat().st_size,
+            "brim_mm": brim_mm(spec, extents), **gcode_stats(gcode)}

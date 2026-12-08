@@ -45,7 +45,8 @@ def run_spec(spec: dict, outdir) -> dict:
         if not m["watertight"]:
             report["ok"] = False; report["stage"] = "mesh"
             report["errors"].append(f"{part_name}: mesh is not watertight")
-        report["parts"][part_name] = {**m, "slice_cmd": slicer.command_str(spec, stl.name, stl.with_suffix('.gcode').name)}
+        report["parts"][part_name] = {**m, "brim_mm": slicer.brim_mm(spec, m["bbox_mm"]),
+                                      "slice_cmd": slicer.command_str(spec, stl.name, stl.with_suffix('.gcode').name, m["bbox_mm"])}
         stls[part_name] = stl
 
     report["material"], report["overrides"] = slicer.overrides(spec)
