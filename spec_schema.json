@@ -256,7 +256,7 @@
             "off"
           ],
           "default": "auto",
-          "description": "A 5 mm brim around the first layer for bed adhesion. auto: on for a part 20 mm or taller, at least half as tall as its narrowest side, or in ASA (all of which tend to lift or warp); off for flat parts such as lids. on/off force it for every part."
+          "description": "A 5 mm brim around the first layer for bed adhesion. auto: always on for PLA and ASA; for other materials, on for a part 20 mm or taller or at least half as tall as its narrowest side (these tend to lift), off for flat parts. on/off force it for every part."
         }
       }
     }

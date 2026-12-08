@@ -45,13 +45,14 @@ def part_extents(stl):
 
 def brim_mm(spec, extents=None):
     """Brim width for one part. 'auto' adds one where a part is likely to lift: tall parts, parts that are
-    tall for their footprint (more leverage on the corners), and ASA, which warps."""
+    tall for their footprint (more leverage on the corners), ASA, which warps, and PLA: this printer's
+    smooth PEI sheet is worn, and PLA parts without a brim have come loose mid-print."""
     pr = spec.get("print", {})
     mode = pr.get("brim", "auto")
     if mode in ("on", "off"):
         return BRIM_MM if mode == "on" else 0
     material, _ = overrides(spec)
-    if material == "ASA":
+    if material in ("ASA", "PLA"):
         return BRIM_MM
     if not extents:
         return 0
