@@ -12,7 +12,9 @@ VIEWS = [("Base - iso", 30, -60, 0), ("Base - from left (USB side)", 15, 180, 0)
 def _draw(ax, m, title, elev, azim):
     shade = 0.35 + 0.65 * np.clip(m.face_normals @ LIGHT, 0, 1)
     colors = np.c_[0.25 * shade, 0.55 * shade, 0.85 * shade, np.ones_like(shade)]
-    ax.add_collection3d(Poly3DCollection(m.triangles, facecolors=colors, edgecolor="none"))
+    # Edges in the face colour close the hairline seams between triangles, which otherwise show as
+    # dark hatching that the vision check can mistake for ribs.
+    ax.add_collection3d(Poly3DCollection(m.triangles, facecolors=colors, edgecolors=colors, linewidths=0.3))
     lo, hi = m.bounds; c = (lo + hi) / 2; r = (hi - lo).max() / 2
     ax.set_xlim(c[0] - r, c[0] + r); ax.set_ylim(c[1] - r, c[1] + r); ax.set_zlim(c[2] - r, c[2] + r)
     ax.set_box_aspect((1, 1, 1)); ax.view_init(elev, azim); ax.set_axis_off(); ax.set_title(title, fontsize=10)
