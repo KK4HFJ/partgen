@@ -18,7 +18,7 @@ Three n8n workflows that put a chat front end on the partgen service. Import the
 
 **partgen-job-action.json: "partgen job action"**
 
-An Execute Workflow Trigger with the inputs `job`, `action` and `part`. It calls the partgen service: `POST /jobs/<job>/slice` for `slice`, and `POST /jobs/<job>/print` for `queue`, which uploads the base and lid with `start: false`. The workflow also accepts `start`, which sends `start: true` for one part. The chat page never uses `start`.
+An Execute Workflow Trigger with the inputs `job`, `action` and `part`. It calls the partgen service: `POST /jobs/<job>/slice` for `slice`, and `POST /jobs/<job>/print` for `queue`, which uploads the base and lid with `start: false`. Any other action is refused: nothing in these workflows can start a print.
 
 **partgen-check-preview.json: "partgen check preview"**
 

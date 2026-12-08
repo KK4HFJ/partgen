@@ -41,13 +41,13 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "=http://partgen.example.lan:8000/jobs/{{ encodeURIComponent($json.job) }}/{{ $json.action === 'slice' ? 'slice' : 'print' }}",
+        "url": "=http://partgen.example.lan:8000/jobs/{{ encodeURIComponent($json.job) }}/{{ $json.action === 'slice' ? 'slice' : ($json.action === 'queue' ? 'print' : 'unsupported-action') }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.action === 'slice' ? {} : ($json.action === 'start' ? { parts: [$json.part], start: true } : { parts: ['base', 'lid'], start: false })) }}",
+        "jsonBody": "={{ JSON.stringify($json.action === 'queue' ? { parts: ['base', 'lid'], start: false } : {}) }}",
         "options": {
           "timeout": 600000,
           "response": {
