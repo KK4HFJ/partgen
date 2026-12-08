@@ -1,0 +1,27 @@
+{
+  "family": "enclosure",
+  "name": "esp32_devkit_box",
+  "intent": "Small box for an ESP32 DevKit on standoffs, USB port on the left end, a cable gland on the right, a status LED hole in the lid. Indoor, normal strength.",
+  "params": {
+    "inner": { "x": 70, "y": 45, "z": 25 },
+    "wall": 2.0,
+    "floor": 2.0,
+    "corner_radius": 4,
+    "lid": { "thickness": 2.0, "screw": "M3", "countersink": true },
+    "pcb": {
+      "x": 51.5, "y": 28.5, "thickness": 1.6,
+      "offset": [9.25, 8.25],
+      "standoff_height": 5,
+      "component_height": 8,
+      "hole_screw": "M2.5",
+      "holes": [[2.3, 2.3], [49.2, 2.3], [2.3, 26.2], [49.2, 26.2]]
+    },
+    "cutouts": [
+      { "label": "usb", "face": "left", "shape": "rect", "center": [22.5, 8.5], "size": [12, 7] },
+      { "label": "cable_gland_PG7", "face": "right", "shape": "circle", "center": [22.5, 12], "diameter": 12.5 },
+      { "label": "status_led", "face": "lid", "shape": "circle", "center": [55, 22.5], "diameter": 5 }
+    ],
+    "clearance": 0.2
+  },
+  "print": { "material": "PLA", "strength": "normal", "outdoor": false }
+}

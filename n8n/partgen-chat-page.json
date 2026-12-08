@@ -1,0 +1,672 @@
+{
+  "name": "partgen chat page (lab)",
+  "nodes": [
+    {
+      "id": "e623445c-67ec-4ac5-9576-aae5fcc6c1b1",
+      "name": "GET /partgen (page)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "partgen",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "1e844232-1762-4866-9267-af7b2c83e62b"
+    },
+    {
+      "id": "212d60e0-9235-49e4-9b63-d5c92375be97",
+      "name": "Respond page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>partgen (lab)</title>\n<style>\n:root{--bg:#f4f2ec;--panel:#fffdf8;--ink:#1d1f1c;--muted:#6b6e66;--line:#dcd8cc;--soft:#e9e6dc;--accent:#2f5d3a;--accent-ink:#fff;--warn:#9a4a1c;--bad:#b3261e}\n@media (prefers-color-scheme:dark){:root{--bg:#141613;--panel:#1c1f1b;--ink:#e7e8e2;--muted:#9a9d94;--line:#30342e;--soft:#232722;--accent:#7fb38a;--accent-ink:#0f140f;--warn:#e39a6a;--bad:#ef6b62}}\n*{box-sizing:border-box}\nhtml,body{height:100%}\nbody{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}\nmain{max-width:820px;margin:0 auto;padding:16px 14px 0;display:flex;flex-direction:column;height:100%}\nheader{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}\nheader a{color:var(--accent);font-weight:600}\nh1{font-size:20px;margin:0}\n.hint{font-size:12px;color:var(--muted)}\n#log{flex:1;overflow-y:auto;padding-bottom:12px}\n.msg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px;overflow-wrap:anywhere}\n.msg.me{background:var(--soft);margin-left:18%}\n.msg.bot{margin-right:6%}\n.msg.err{border-color:var(--bad);color:var(--bad)}\n.msg.old{opacity:.85}\n.msg .who{font-size:12px;color:var(--muted);margin-bottom:4px}\n.msg p{margin:0 0 8px}.msg p:last-child{margin-bottom:0}\n.msg ul,.msg ol{margin:0 0 8px;padding-left:22px}\n.msg h2,.msg h3,.msg h4{font-size:16px;margin:10px 0 6px}\n.msg a{color:var(--accent);font-weight:600}\n.msg img{max-width:100%;border-radius:8px;border:1px solid var(--line);background:#fff;margin:6px 0}\n.msg code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:5px}\n.msg pre{background:var(--soft);padding:10px;border-radius:8px;overflow-x:auto}\n.msg pre code{background:none;padding:0}\n.msg table{border-collapse:collapse;margin:6px 0 8px;font-size:14px}\n.msg th,.msg td{border:1px solid var(--line);padding:4px 8px;text-align:left}\n.sep{text-align:center;font-size:12px;color:var(--muted);margin:4px 0 12px}\n.files{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}\n.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px}\n.chip img{width:28px;height:28px;object-fit:cover;border-radius:4px;margin:0;border:0}\n.chip button{border:0;background:none;padding:0 2px;color:var(--muted);cursor:pointer;font-size:14px}\nform{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:14px}\ntextarea{width:100%;min-height:64px;max-height:240px;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}\n.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}\nbutton,a.btn{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;text-decoration:none;line-height:1.5}\nbutton.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}\nbutton:disabled{opacity:.5;cursor:default}\n.spacer{flex:1}\n.hide{display:none}\n.dots::after{content:'';animation:d 1.2s steps(4) infinite}\n@keyframes d{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}\n</style>\n</head>\n<body>\n<main>\n<header><h1>partgen <span class=\"hint\">(lab)</span></h1><span class=\"hint\">Enclosures for the MK3S+ &middot; queue only, start prints in <a href=\"http://octoprint.example.lan\" target=\"_blank\" rel=\"noopener\">OctoPrint</a></span></header>\n<div id=\"log\">\n  <div class=\"msg bot\" id=\"intro\"><div class=\"who\">partgen</div><p>Describe the part you need, or attach photos and PDF datasheets of the board. I'll write a spec, show you a summary, then build it once you say OK. After that I can slice it and queue it to OctoPrint.</p></div>\n</div>\n<form id=\"form\" autocomplete=\"off\">\n  <textarea id=\"text\" placeholder=\"e.g. A box for this board with the USB on the left and a PG7 gland on the right\"></textarea>\n  <div class=\"files\" id=\"picked\"></div>\n  <div class=\"row\">\n    <button type=\"button\" id=\"attach\">Attach photos / PDFs</button>\n    <input id=\"file\" class=\"hide\" type=\"file\" multiple accept=\"image/*,application/pdf\">\n    <a class=\"btn\" href=\"/webhook/partgen?new=1\" title=\"Start a fresh chat\">New chat</a>\n    <span class=\"spacer\"></span>\n    <span class=\"hint\" id=\"status\"></span>\n    <button class=\"primary\" type=\"submit\" id=\"send\">Send</button>\n  </div>\n</form>\n</main>\n<script>\n(function () {\n  var API = '/webhook/partgen/api';\n  var MAX_PDF = 15 * 1024 * 1024;\n  var sid = '{{ $json.sid }}';\n  var hist = {{ $json.hist }};\n  var log = document.getElementById('log'), form = document.getElementById('form'), text = document.getElementById('text');\n  var fileIn = document.getElementById('file'), picked = document.getElementById('picked'), sendBtn = document.getElementById('send'), status = document.getElementById('status');\n  var files = [];\n\n  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n  function safeUrl(u) { return /^https?:\\/\\//i.test(u) ? u : '#'; }\n  function inline(s) {\n    s = esc(s);\n    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');\n    s = s.replace(/!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)/g, function (m, a, u) { return '<a href=\"' + safeUrl(u) + '\" target=\"_blank\" rel=\"noopener\"><img alt=\"' + a + '\" src=\"' + safeUrl(u) + '\"></a>'; });\n    s = s.replace(/\\[([^\\]]+)\\]\\(([^)\\s]+)\\)/g, function (m, t, u) { return '<a href=\"' + safeUrl(u) + '\" target=\"_blank\" rel=\"noopener\">' + t + '</a>'; });\n    s = s.replace(/(^|[\\s(])(https?:\\/\\/[^\\s<)]+)/g, function (m, p, u) { return p + '<a href=\"' + u + '\" target=\"_blank\" rel=\"noopener\">' + u + '</a>'; });\n    s = s.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');\n    s = s.replace(/(^|[^*])\\*([^*\\s][^*]*)\\*/g, '$1<em>$2</em>');\n    return s;\n  }\n  function md(src) {\n    var lines = String(src || '').replace(/\\r/g, '').split('\\n'), out = [], i = 0;\n    while (i < lines.length) {\n      var l = lines[i];\n      if (/^```/.test(l)) { var code = []; i++; while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]); i++; out.push('<pre><code>' + esc(code.join('\\n')) + '</code></pre>'); continue; }\n      if (/^\\s*\\|.*\\|\\s*$/.test(l)) {\n        var rows = []; while (i < lines.length && /^\\s*\\|.*\\|\\s*$/.test(lines[i])) rows.push(lines[i++]);\n        var h = '<table>';\n        rows.forEach(function (r, k) { if (/^\\s*\\|[\\s:|-]+\\|\\s*$/.test(r)) return; var cells = r.trim().replace(/^\\||\\|$/g, '').split('|'); var tag = k === 0 ? 'th' : 'td'; h += '<tr>' + cells.map(function (c) { return '<' + tag + '>' + inline(c.trim()) + '</' + tag + '>'; }).join('') + '</tr>'; });\n        out.push(h + '</table>'); continue;\n      }\n      var hm = /^(#{1,4})\\s+(.*)$/.exec(l);\n      if (hm) { var lv = Math.min(4, hm[1].length + 1); out.push('<h' + lv + '>' + inline(hm[2]) + '</h' + lv + '>'); i++; continue; }\n      if (/^\\s*([-*]|\\d+\\.)\\s+/.test(l)) {\n        var ordered = /^\\s*\\d+\\./.test(l), items = [];\n        while (i < lines.length && /^\\s*([-*]|\\d+\\.)\\s+/.test(lines[i])) { items.push('<li>' + inline(lines[i].replace(/^\\s*([-*]|\\d+\\.)\\s+/, '')) + '</li>'); i++; }\n        out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;\n      }\n      if (!l.trim()) { i++; continue; }\n      var para = []; while (i < lines.length && lines[i].trim() && !/^(```|#{1,4}\\s|\\s*\\||\\s*([-*]|\\d+\\.)\\s)/.test(lines[i])) para.push(inline(lines[i++]));\n      if (!para.length) { para.push(inline(lines[i++])); }\n      out.push('<p>' + para.join('<br>') + '</p>');\n    }\n    return out.join('');\n  }\n  function add(cls, who, html) { var d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = '<div class=\"who\">' + who + '</div>' + html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }\n\n  if (hist && hist.length) {\n    document.getElementById('intro').innerHTML = '<div class=\"who\">partgen</div><p>Welcome back. Here is your chat so far. Use <strong>New chat</strong> to start over.</p>';\n    hist.forEach(function (m) {\n      if (m.r === 'u') add('me old', 'You', (m.t ? md(m.t) : '') + (m.n ? '<div class=\"files\"><span class=\"chip\">' + m.n + ' attachment' + (m.n > 1 ? 's' : '') + '</span></div>' : ''));\n      else add('bot old', 'partgen', md(m.t));\n    });\n    var sep = document.createElement('div'); sep.className = 'sep'; sep.textContent = 'Earlier messages above'; log.appendChild(sep);\n    log.scrollTop = log.scrollHeight;\n  }\n\n  function shrink(f) {\n    return new Promise(function (res) {\n      if (!/^image\\//.test(f.type) || f.type === 'image/gif') return res(f);\n      var img = new Image(), url = URL.createObjectURL(f);\n      img.onload = function () {\n        var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));\n        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);\n        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);\n        c.toBlob(function (b) { res(b ? new File([b], f.name.replace(/\\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : f); }, 'image/jpeg', 0.85);\n      };\n      img.onerror = function () { URL.revokeObjectURL(url); res(f); };\n      img.src = url;\n    });\n  }\n  function chip(f, idx, removable) {\n    var t = /^image\\//.test(f.type) ? '<img src=\"' + URL.createObjectURL(f) + '\" alt=\"\">' : '&#128196;';\n    return '<span class=\"chip\">' + t + esc(f.name) + (removable ? ' <button type=\"button\" data-i=\"' + idx + '\" title=\"Remove\">&times;</button>' : '') + '</span>';\n  }\n  function drawPicked() { picked.innerHTML = files.map(function (f, i) { return chip(f, i, true); }).join(''); }\n  picked.addEventListener('click', function (e) { var b = e.target.closest('button[data-i]'); if (b) { files.splice(+b.getAttribute('data-i'), 1); drawPicked(); } });\n  document.getElementById('attach').onclick = function () { fileIn.click(); };\n  fileIn.onchange = function () {\n    Array.prototype.forEach.call(fileIn.files, function (f) {\n      if (f.type === 'application/pdf' && f.size > MAX_PDF) { add('err', 'partgen', '<p>' + esc(f.name) + ' is over 15 MB; please send a smaller PDF.</p>'); return; }\n      if (/^image\\//.test(f.type) || f.type === 'application/pdf') files.push(f);\n    });\n    fileIn.value = ''; drawPicked();\n  };\n  text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });\n\n  form.onsubmit = function (e) {\n    e.preventDefault();\n    var msg = text.value.trim();\n    if (!msg && !files.length) return;\n    var mine = files.slice();\n    add('me', 'You', (msg ? md(msg) : '') + (mine.length ? '<div class=\"files\">' + mine.map(function (f, i) { return chip(f, i, false); }).join('') + '</div>' : ''));\n    text.value = ''; files = []; drawPicked();\n    sendBtn.disabled = true; status.innerHTML = '<span class=\"dots\">Working</span>';\n    var wait = add('bot', 'partgen', '<p class=\"hint\"><span class=\"dots\">Thinking (building and slicing can take a minute)</span></p>');\n    Promise.all(mine.map(shrink)).then(function (ready) {\n      var fd = new FormData();\n      fd.append('message', msg);\n      fd.append('sessionId', sid);\n      ready.forEach(function (f, i) { fd.append('file' + i, f, f.name); });\n      return fetch(API, { method: 'POST', body: fd });\n    }).then(function (r) {\n      if (!r.ok) throw new Error('HTTP ' + r.status);\n      return r.json();\n    }).then(function (d) {\n      wait.innerHTML = '<div class=\"who\">partgen</div>' + md(d.reply || '(no reply)');\n    }).catch(function (err) {\n      wait.className = 'msg err'; wait.innerHTML = '<div class=\"who\">partgen</div><p>Could not reach the agent: ' + esc(err.message) + '. Try again.</p>';\n    }).then(function () { sendBtn.disabled = false; status.textContent = ''; log.scrollTop = log.scrollHeight; text.focus(); });\n  };\n})();\n</script>\n</body>\n</html>\n",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Set-Cookie",
+                "value": "={{ $json.cookie }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "1662e8e1-99d3-4aaf-a232-0b1876f5814a",
+      "name": "POST /partgen/api",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        336
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "partgen/api",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "file"
+        }
+      },
+      "webhookId": "2a7f67dd-49ea-4f21-9dd3-7c5162491ada"
+    },
+    {
+      "id": "27f05dbc-6e99-474b-97fb-18fdff3fbc84",
+      "name": "partgen agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        544,
+        336
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message || '(no text, see attached files)' }}",
+        "options": {
+          "systemMessage": "You are partgen, an assistant for designing 3D-printable enclosures and small parts and getting them onto a Prusa MK3S+ (via OctoPrint). The geometry, slicing and printer upload are done by the partgen service; you call it through your tools. You are used from a lab web page.\n\nAlways reply in the language the user writes in (English by default). Replies are shown as simple Markdown (bold, lists, links, tables, images).\n\n## Inputs\nThe user may attach photos and PDF datasheets. Read them carefully for board size, mounting holes and connector positions, and say which values you took from which file.\n\n## Workflow\n1. At the start of each chat, call get_schema once. It is the only source of truth for the part spec. Never use fields that aren't in it.\n2. Gather requirements from the description, photos and datasheets. Ask for any critical dimension you can't get from them. Never invent mounting-hole positions: if they aren't given or in a datasheet, ask.\n3. Before the first build, show the spec as a short readable summary (inner/outer size, wall, board and holes, cut-outs, material) and wait for the user's OK.\n4. Call build_part with the full spec. Every result has ok, stage, errors and warnings. If ok is false: fix the spec from errors and rebuild, at most 3 attempts in a row; then stop and explain what's blocking.\n5. After a successful build: call check_preview once, passing preview_png_url and a one-paragraph description of what the user asked for. The preview shows thin diagonal mesh lines; they are not geometry. Then reply with: the job id, the preview image as ![preview](preview_png_url), a link [Open 3D viewer](viewer_url), the warnings, and any real mismatches.\n6. Slicing needs the user's go-ahead. Then call slice_part with the job id and report print time and filament grams per part.\n7. Queueing needs the user's go-ahead. queue_print uploads the sliced base and lid to OctoPrint WITHOUT starting. Tell the user to check the bed and start the print from OctoPrint (http://octoprint.example.lan). You cannot start prints.\n\nTool results have ok, stage and errors: always read ok before reporting success. Be concise and practical. Use millimetres. Don't paste raw JSON unless asked.",
+          "maxIterations": 20,
+          "passthroughBinaryImages": true,
+          "passthroughBinaryPdfs": true,
+          "enableStreaming": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b5fd6a66-8ed0-4612-a641-3da8449f96ad",
+      "name": "Claude Sonnet 5.5",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        224,
+        560
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 8000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "e8570709-fc41-4078-aed9-f58961dc9ab1",
+      "name": "get_schema",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        560
+      ],
+      "parameters": {
+        "toolDescription": "Fetch the part spec JSON schema from the partgen service. Call once per chat before writing any spec.",
+        "method": "GET",
+        "url": "http://partgen.example.lan:8000/schema",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "partgen"
+        }
+      }
+    },
+    {
+      "id": "3dc0f8d0-d888-491f-93b9-dcd10ef32202",
+      "name": "build_part",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        608,
+        560
+      ],
+      "parameters": {
+        "toolDescription": "Build a part from a spec. Returns job, ok, stage, errors, warnings and on success parts, viewer_url and preview_png_url.",
+        "method": "POST",
+        "url": "http://partgen.example.lan:8000/build",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($fromAI('spec', 'The complete part spec as a JSON object that matches the schema from get_schema', 'json')) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "partgen"
+        }
+      }
+    },
+    {
+      "id": "24409053-f0ad-4c24-8481-2ebc6f658ebc",
+      "name": "check_preview",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        560
+      ],
+      "parameters": {
+        "description": "Have Claude vision compare a build preview with the user request. Pass BOTH inputs. Returns {verdict}: MATCH or MISMATCH and a list. Call once per build.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "XHUuVvwtI5pBrpbn",
+          "cachedResultName": "partgen check preview (import n8n/partgen-check-preview.json, then re-select here)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "preview_png_url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('preview_png_url', 'The preview_png_url exactly as returned by build_part') }}",
+            "request": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('request', 'One paragraph describing what the user asked for: inner size, board and holes, standoffs, each cut-out, lid features, and any size changes you made') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "preview_png_url",
+              "displayName": "preview_png_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "request",
+              "displayName": "request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "82c07fea-82b8-4734-af8b-f4fcac03bd3f",
+      "name": "slice_part",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        864,
+        560
+      ],
+      "parameters": {
+        "description": "Slice every part of a built job with PrusaSlicer. Returns ok, errors and per-part print time and filament grams. Only after the user go-ahead.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "GfFfVwB7QPlTfKls",
+          "cachedResultName": "partgen job action (import n8n/partgen-job-action.json, then re-select here)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('job', 'The job id returned by build_part') }}",
+            "action": "slice",
+            "part": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job",
+              "displayName": "job",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "part",
+              "displayName": "part",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ec0e238f-bb9e-4e60-88cb-48518b9cf44f",
+      "name": "queue_print",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        560
+      ],
+      "parameters": {
+        "description": "Upload the sliced base and lid to OctoPrint WITHOUT starting. Only after the user go-ahead.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "GfFfVwB7QPlTfKls",
+          "cachedResultName": "partgen job action (import n8n/partgen-job-action.json, then re-select here)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('job', 'The job id returned by build_part') }}",
+            "action": "queue",
+            "part": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job",
+              "displayName": "job",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "part",
+              "displayName": "part",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba8ec9af-2742-4b2a-a685-54c53434d173",
+      "name": "Respond reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        336
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.output || ('Something went wrong: ' + ($json.error && ($json.error.message || $json.error) || 'no reply')) }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "38056e42-cd8b-4f66-b4ea-0efba9b30723",
+      "name": "Session cookie",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Session id lives in a 1-year cookie so a chat survives closing the browser.\n// The page itself is sandboxed by n8n (no localStorage/cookies from JS), so the server sets it.\n// ?new=1 -> new id + redirect to ?started=1 (fresh chat, so no 'welcome back').\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst query = req.query || {};\nconst m = /(?:^|;\\s*)partgen_sid=(pg-[a-z0-9]{20})(?:;|$)/.exec(headers.cookie || '');\nconst isNew = query.new !== undefined;\nconst justStarted = query.started !== undefined;\nconst chars = 'abcdefghijklmnopqrstuvwxyz0123456789';\nlet fresh = 'pg-';\nfor (let i = 0; i < 20; i++) fresh += chars[Math.floor(Math.random() * 36)];\nconst sid = (!isNew && m) ? m[1] : fresh;\nreturn [{ json: {\n  sid,\n  resumed: !isNew && !justStarted && !!m,\n  isNew,\n  cookie: 'partgen_sid=' + sid + '; Path=/webhook/partgen; Max-Age=31536000; SameSite=Lax; HttpOnly'\n} }];"
+      }
+    },
+    {
+      "id": "ff56d273-1225-497d-858c-57239e576f84",
+      "name": "New chat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "isnew",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3ccde519-e993-4357-9caf-951c2826cd35",
+      "name": "Redirect after new chat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        -300
+      ],
+      "parameters": {
+        "respondWith": "redirect",
+        "redirectURL": "http://n8n.example.lan/webhook/partgen?started=1",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Set-Cookie",
+                "value": "={{ $json.cookie }}"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "213f1160-04e4-45e1-9dc1-dac084e98987",
+      "name": "Chat memory (Postgres)",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        420
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('POST /partgen/api').item.json.body.sessionId || 'default' }}",
+        "tableName": "partgen_chat_histories",
+        "contextWindowLength": 30
+      },
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      }
+    },
+    {
+      "id": "ce403e22-48b0-4017-b493-aafe7d1656f7",
+      "name": "Load history",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select coalesce(json_agg(message order by id), '[]'::json) as msgs from (select id, message from partgen_chat_histories where session_id = $1 order by id desc limit 60) t;",
+        "options": {
+          "queryReplacement": "={{ $json.sid }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      }
+    },
+    {
+      "id": "bffadfe2-ab4b-4bca-b220-ffcd9ca37f08",
+      "name": "Shape history",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Turn stored chat messages into [{r:'u'|'a', t:text, n:attachments}] for the page.\n// n8n's Postgres memory stores {type:'human'|'ai', content, ...}; older LangChain rows use {type, data:{content}}.\n// Any error (e.g. table not created yet) just means no history.\nlet raw = ($input.first() && $input.first().json.msgs) || [];\nif (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }\nif (!Array.isArray(raw)) raw = [];\nconst out = [];\nfor (const m of raw) {\n  const r = m && m.type === 'human' ? 'u' : m && m.type === 'ai' ? 'a' : null;\n  if (!r) continue;\n  const c = m.content !== undefined ? m.content : (m.data && m.data.content);\n  let t = '', n = 0;\n  if (typeof c === 'string') t = c;\n  else if (Array.isArray(c)) {\n    const txt = c.filter(p => p && p.type === 'text');\n    t = txt.map(p => p.text).join('\\n');\n    n = c.length - txt.length;\n  }\n  if (r === 'u' && t === '(no text, see attached files)') t = '';\n  if (r === 'a' && !t) continue;\n  out.push({ r, t: String(t).slice(0, 20000), n });\n}\nconst s = $('Session cookie').first().json;\n// Safe inside <script>: escape '<' and the two JS line-separator characters.\nconst LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), BS = String.fromCharCode(92);\nconst hist = JSON.stringify(out).split('<').join(BS + 'u003c').split(LS).join(BS + 'u2028').split(PS).join(BS + 'u2029');\nreturn [{ json: { sid: s.sid, resumed: s.resumed, cookie: s.cookie, hist, count: out.length } }];"
+      }
+    }
+  ],
+  "connections": {
+    "POST /partgen/api": {
+      "main": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "partgen agent": {
+      "main": [
+        [
+          {
+            "node": "Respond reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 5.5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_schema": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "build_part": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_preview": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "slice_part": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "queue_print": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /partgen (page)": {
+      "main": [
+        [
+          {
+            "node": "Session cookie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session cookie": {
+      "main": [
+        [
+          {
+            "node": "New chat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New chat?": {
+      "main": [
+        [
+          {
+            "node": "Redirect after new chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat memory (Postgres)": {
+      "ai_memory": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load history": {
+      "main": [
+        [
+          {
+            "node": "Shape history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape history": {
+      "main": [
+        [
+          {
+            "node": "Respond page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

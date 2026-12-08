@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "partgen/spec",
+  "title": "Part spec (LLM output -> geometry input)",
+  "description": "The LLM's only job is to emit one of these. Everything downstream is deterministic. All lengths in mm. Face coordinates: u/v are measured from the cavity's lower-left corner as seen looking at that face from outside (front/back: u along X from the -X inner wall; left/right: u along Y from the -Y inner wall; v = height above the inside floor). Lid: u along X, v along Y, from the cavity's -X/-Y inner corner.",
+  "type": "object",
+  "required": ["family", "name", "params", "print"],
+  "additionalProperties": false,
+  "properties": {
+    "family": { "const": "enclosure" },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "intent": { "type": "string", "description": "User's original description, kept for the vision check and logs." },
+    "params": {
+      "type": "object",
+      "required": ["inner"],
+      "additionalProperties": false,
+      "properties": {
+        "inner": {
+          "type": "object",
+          "required": ["x", "y", "z"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number", "minimum": 15, "maximum": 240 },
+            "y": { "type": "number", "minimum": 15, "maximum": 200 },
+            "z": { "type": "number", "minimum": 8,  "maximum": 200 }
+          }
+        },
+        "wall":          { "type": "number", "minimum": 1.2, "maximum": 6, "default": 2.0 },
+        "floor":         { "type": "number", "minimum": 1.2, "maximum": 6, "default": 2.0 },
+        "corner_radius": { "type": "number", "minimum": 0,   "maximum": 15, "default": 3.0 },
+        "lid": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "thickness": { "type": "number", "minimum": 1.2, "maximum": 6, "default": 2.0 },
+            "screw":     { "enum": ["M2.5", "M3", "M4"], "default": "M3" },
+            "countersink": { "type": "boolean", "default": false }
+          }
+        },
+        "pcb": {
+          "type": "object",
+          "required": ["x", "y", "offset", "holes"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number", "exclusiveMinimum": 0 },
+            "y": { "type": "number", "exclusiveMinimum": 0 },
+            "thickness": { "type": "number", "default": 1.6 },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2,
+                        "description": "PCB lower-left corner, from the cavity's -X/-Y inner corner." },
+            "standoff_height": { "type": "number", "minimum": 2, "maximum": 30, "default": 5 },
+            "component_height": { "type": "number", "minimum": 0, "default": 10,
+                                  "description": "Tallest part above the PCB top, for the lid clearance check." },
+            "hole_screw": { "enum": ["M2", "M2.5", "M3"], "default": "M2.5" },
+            "holes": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                       "description": "Mounting hole centers, from the PCB's own lower-left corner." }
+          }
+        },
+        "cutouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["face", "shape", "center"],
+            "additionalProperties": false,
+            "properties": {
+              "label":    { "type": "string" },
+              "face":     { "enum": ["front", "back", "left", "right", "lid"] },
+              "shape":    { "enum": ["rect", "circle"] },
+              "center":   { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "size":     { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "rect: [width, height]" },
+              "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "circle only" }
+            }
+          }
+        },
+        "clearance": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 }
+      }
+    },
+    "print": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "material": { "enum": ["PLA", "PETG", "ASA"], "default": "PLA" },
+        "strength": { "enum": ["light", "normal", "strong"], "default": "normal" },
+        "outdoor":  { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

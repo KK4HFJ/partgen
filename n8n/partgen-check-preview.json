@@ -1,0 +1,146 @@
+{
+  "name": "partgen check preview",
+  "nodes": [
+    {
+      "id": "4c32bccf-5b33-4cfc-a0bd-e2ef1075dfc2",
+      "name": "When called by partgen agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "preview_png_url",
+              "type": "string"
+            },
+            {
+              "name": "request",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a6fc20b3-ae49-47dc-88e9-9d21b79b03b2",
+      "name": "Fetch preview PNG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.preview_png_url }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "38277e57-5ad0-4619-99bc-089209262589",
+      "name": "Claude vision check",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "inputType": "binary",
+        "binaryPropertyName": "data",
+        "text": "=This is a 4-view render of a 3D-printable part (base and lid) generated from a spec. The thin diagonal lines on flat faces are mesh triangle edges drawn by the renderer, not geometry: ignore them.\n\nThe user asked for:\n\n{{ $('When called by partgen agent').item.json.request || '(no description given: judge whether it is a sensible electronics enclosure with a lid)' }}\n\nDoes the render match the request? Check overall shape, proportions, holes, cut-outs, mounting features and the lid. Reply with MATCH or MISMATCH on the first line, then a short list of every mismatch or doubtful feature (or 'none').",
+        "simplify": true,
+        "options": {
+          "maxTokens": 8000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "e6f7a3ca-35c4-41de-99bd-44d24933b5dc",
+      "name": "Verdict text only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "verdict",
+              "name": "verdict",
+              "type": "string",
+              "value": "={{ ($json.content || []).filter(c => c.type === 'text').map(c => c.text).join('\\n').trim() || 'NO VERDICT: the vision model returned no text' }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When called by partgen agent": {
+      "main": [
+        [
+          {
+            "node": "Fetch preview PNG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch preview PNG": {
+      "main": [
+        [
+          {
+            "node": "Claude vision check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude vision check": {
+      "main": [
+        [
+          {
+            "node": "Verdict text only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

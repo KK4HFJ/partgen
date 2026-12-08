@@ -1,0 +1,79 @@
+"""Deterministic design-rule checks. Errors block slicing; warnings go back to the LLM/user."""
+import json, math
+from pathlib import Path
+import jsonschema, trimesh
+
+SCHEMA = json.loads((Path(__file__).parent / "spec_schema.json").read_text())
+from enclosure import SCREWS
+
+
+def validate_spec(spec):
+    jsonschema.validate(spec, SCHEMA)
+
+
+def design_checks(d):
+    errs, warns = [], []
+    ix, iy, iz = d["ix"], d["iy"], d["iz"]
+    br = d["boss_r"]
+
+    def hits_boss(x0, y0, x1, y1, margin=0.5):
+        """Does a cavity-coords rectangle come within `margin` of any corner boss?"""
+        for bx, by in d["bosses"]:
+            bx, by = bx + ix / 2, by + iy / 2          # world -> cavity coords
+            cx, cy = min(max(bx, x0), x1), min(max(by, y0), y1)
+            if math.hypot(bx - cx, by - cy) < br + margin:
+                return True
+        return False
+
+    pcb = d["pcb"]
+    if pcb:
+        ox, oy = pcb["offset"]
+        x1, y1 = ox + pcb["x"], oy + pcb["y"]
+        if ox < d["clr"] or oy < d["clr"] or x1 > ix - d["clr"] or y1 > iy - d["clr"]:
+            errs.append(f"PCB footprint ({ox:.1f},{oy:.1f})-({x1:.1f},{y1:.1f}) doesn't fit the {ix}x{iy} cavity with clearance")
+        if hits_boss(ox, oy, x1, y1):
+            errs.append("PCB overlaps a corner screw boss - widen the box or move the PCB")
+        for hx, hy in pcb["holes"]:
+            if not (0 < hx < pcb["x"] and 0 < hy < pcb["y"]):
+                errs.append(f"PCB hole ({hx},{hy}) is outside the board outline")
+        top = pcb["standoff_height"] + pcb["thickness"] + pcb["component_height"]
+        if top > iz:
+            errs.append(f"Tallest component reaches {top:.1f} mm, cavity is only {iz} mm deep")
+        elif iz - top < 2:
+            warns.append(f"Only {iz - top:.1f} mm between tallest component and lid")
+
+    for c in d["cutouts"]:
+        lab = c.get("label", c["face"])
+        w, h = c["size"] if c["shape"] == "rect" else (c["diameter"],) * 2
+        u, v = c["center"]
+        if c["face"] == "lid":
+            span_u, span_v = ix, iy
+        else:
+            span_u = ix if c["face"] in ("front", "back") else iy
+            span_v = iz
+        if u - w / 2 < 1 or u + w / 2 > span_u - 1 or v - h / 2 < 0 or v + h / 2 > span_v:
+            errs.append(f"Cutout '{lab}' runs off its face")
+        # side cutouts that land within a boss's footprint along the wall
+        if c["face"] != "lid" and (u - w / 2 < 2 * br or u + w / 2 > span_u - 2 * br):
+            warns.append(f"Cutout '{lab}' is next to a corner boss - check it doesn't cut into it")
+        if c["face"] != "lid" and w > 10 and v + h / 2 > 0:
+            # bridge over a side opening: FDM bridges well up to ~10-15 mm
+            if w > 15:
+                warns.append(f"Cutout '{lab}' is {w} mm wide - top edge is a long bridge, may sag")
+
+    if d["wall"] < 1.6:
+        warns.append("Wall under 1.6 mm = fewer than 4 perimeters at 0.4 mm nozzle; weak")
+    return errs, warns
+
+
+def mesh_checks(stl_path):
+    m = trimesh.load(stl_path)
+    res = {"file": Path(stl_path).name, "watertight": bool(m.is_watertight),
+           "winding_ok": bool(m.is_winding_consistent), "triangles": int(len(m.faces)),
+           "volume_cm3": round(m.volume / 1000, 2),
+           "bbox_mm": [round(v, 2) for v in m.extents]}
+    # overhang check in print orientation: faces pointing down steeper than 45 deg, above the bed
+    down = m.face_normals[:, 2] < -math.cos(math.radians(45))
+    above_bed = m.triangles_center[:, 2] > 0.3
+    res["overhang_area_mm2"] = round(float(m.area_faces[down & above_bed].sum()), 1)
+    return res

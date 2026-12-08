@@ -1,0 +1,27 @@
+# secrets and local config
+.env
+*.env
+!.env.example
+
+# runtime output
+jobs/
+out/
+*.log
+service-*.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# third-party binaries (download yourself, see WINDOWS_SETUP.md)
+tools/nssm.exe
+
+# slicer profiles are exported from your own PrusaSlicer (see profiles/README.md)
+profiles/*.ini
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ preview</title>
+<meta name="claude:search" content="Interactive 3D preview of a generated two-part printed enclosure, a base and a screw-down lid. Drag to orbit, pinch or scroll to zoom, switch between assembled, exploded and single-part views, and slide a section cut through the walls to see inside. A design-check report sits beside the model with mesh stats and the slicer commands. Works like a CAD or slicer model viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a slicer's model view, calm and exact. IDEA: the part sitting on the print bed under shop light.
+   PICTURE: the live 3D model, largest thing on screen. COLOUR and TYPE: navy ground, teal base, yellow lid, red cut faces; Red Hat.
+   LAYOUT: title strip, viewer left with controls under it, report right; stacked on phones. */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d45;--line:#26346b;--ink:#eef2ff;--mute:#a9b4dc;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--blue:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:20px max(4vw,16px) 12px;border-bottom:1px solid var(--line)}
+.top h1{font-size:clamp(24px,3.4vw,36px);font-weight:800}
+.top p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-weight:600;font-size:14px;background:#123a2e;color:#7ee2b0}
+.pill.bad{background:#4a1a14;color:#ffb3a6}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+</style>
+<header class="top">
+  <div><h1 id="title">__TITLE__</h1><p>Drag to orbit · scroll or pinch to zoom · right-drag or two-finger drag to pan</p></div>
+  <span class="pill" id="status">Loading model…</span>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.view{padding:16px max(2vw,12px) 20px}
+.stage{position:relative;height:clamp(340px,62vh,720px);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#1b2a66,#0b1433 70%);border:1px solid var(--line)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.dims{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);background:#0b1433cc;padding:4px 10px;border-radius:8px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;background:transparent;border:0;border-right:1px solid var(--line);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--teal);color:#06202a;font-weight:600}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--teal)}
+.cut{display:flex;gap:10px;align-items:center;flex:1 1 280px}
+.cut input[type=range]{flex:1;accent-color:var(--red);min-height:44px}
+.cut select{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style>
+<main class="wrap">
+<section class="view">
+  <div class="stage" id="stage"><span class="dims" id="dims"></span></div>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="View">
+      <button data-mode="assembled" aria-pressed="false">Assembled</button>
+      <button data-mode="exploded" aria-pressed="true">Exploded</button>
+      <button data-mode="base" aria-pressed="false">Base</button>
+      <button data-mode="lid" aria-pressed="false">Lid</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="spin"> Auto-rotate</label>
+    <label class="chk"><input type="checkbox" id="edges" checked> Edges</label>
+    <div class="cut">
+      <select id="axis" aria-label="Section axis"><option value="x">Cut X</option><option value="y">Cut Y</option></select>
+      <input type="range" id="clip" min="0" max="1000" value="1000" aria-label="Section cut position">
+    </div>
+  </div>
+  <div class="legend"><span><i style="background:var(--teal)"></i>Base</span><span><i style="background:var(--yel)"></i>Lid</span><span><i style="background:var(--red)"></i>Section cut (inside of walls)</span></div>
+</section>
+
+<style>
+.rep{padding:16px max(2vw,16px) 28px;border-left:1px solid var(--line)}
+@media(max-width:900px){.rep{border-left:0;border-top:1px solid var(--line)}}
+.rep h2{font-size:20px;margin:18px 0 8px}
+.rep h2:first-child{margin-top:4px}
+.warn{margin:0;padding-left:20px;color:#ffd9a0}
+.ok{color:var(--mute);margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+details{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+summary{cursor:pointer;min-height:32px;font-weight:600}
+pre{overflow-x:auto;font-size:12.5px;background:#08102a;padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
+.copy{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer}
+</style>
+<aside class="rep">
+  <h2>Design checks</h2>
+  <div id="warns"></div>
+  <h2>Parts</h2>
+  <table><thead><tr><th></th><th class="n">Base</th><th class="n">Lid</th></tr></thead><tbody id="stats"></tbody></table>
+  <h2>Print</h2>
+  <table><tbody id="print"></tbody></table>
+  <div id="cmds"></div>
+</aside>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script id="data" type="application/json">__DATA__</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const R = D.report, $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- report panel
+const st = $('status');
+st.textContent = R.ok ? 'Checks passed' : 'Checks failed'; st.classList.toggle('bad', !R.ok);
+$('warns').innerHTML = (R.errors||[]).length + (R.warnings||[]).length
+  ? '<ul class="warn">' + [...(R.errors||[]).map(e=>'Error: '+e), ...(R.warnings||[])].map(w=>'<li>'+esc(w)+'</li>').join('') + '</ul>'
+  : '<p class="ok">No errors or warnings.</p>';
+const P = R.parts || {}, b = P.base || {}, l = P.lid || {};
+const mm = v => Number.isInteger(+v.toFixed(1)) ? v.toFixed(0) : v.toFixed(1);
+const rows = [['Watertight', x=>x.watertight?'yes':'NO'], ['Triangles', x=>x.triangles?.toLocaleString()],
+  ['Volume, cm³', x=>x.volume_cm3], ['Size, mm', x=>(x.bbox_mm||[]).map(mm).join(' × ')],
+  ['Overhang >45°, mm²', x=>x.overhang_area_mm2]];
+$('stats').innerHTML = rows.map(([k,f]) => `<tr><td>${esc(k)}</td><td class="n">${esc(f(b)??'')}</td><td class="n">${esc(f(l)??'')}</td></tr>`).join('');
+$('print').innerHTML = [['Material', R.material], ...Object.entries(R.overrides||{})]
+  .map(([k,v]) => `<tr><td>${esc(String(k).replace(/_/g,' '))}</td><td class="n">${esc(v)}</td></tr>`).join('');
+$('cmds').innerHTML = Object.entries(P).map(([k,x]) => `<details><summary>Slice command: ${esc(k)}</summary><pre>${esc(x.slice_cmd)}</pre><button class="copy" data-k="${esc(k)}">Copy</button></details>`).join('');
+$('cmds').addEventListener('click', e => {
+  const k = e.target.dataset?.k; if (!k) return;
+  navigator.clipboard.writeText(P[k].slice_cmd).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Copy blocked');
+});
+
+// ---- scene
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 5000);
+camera.up.set(0, 0, 1);                                   // CAD convention: Z is up
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotateSpeed = 1.6;
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a2250, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(80, -120, 160); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fb4ff, 0.6); fill.position.set(-100, 80, 60); scene.add(fill);
+const grid = new THREE.GridHelper(200, 20, 0x3b4fd8, 0x22306a); grid.rotation.x = Math.PI / 2; scene.add(grid);
+
+const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e4);
+const loader = new STLLoader(), groups = {}, edgeLines = [];
+const colors = { base: 0x4fc1c6, lid: 0xf7e463 };
+for (const [k, b64] of Object.entries(D.parts)) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const geo = loader.parse(bin.buffer);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colors[k] ?? 0xcccccc, roughness: .55, metalness: .05, clippingPlanes: [clipPlane] })));
+  // back faces only become visible where the cut opens a wall: paint them red so the section reads
+  g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe8452c, side: THREE.BackSide, clippingPlanes: [clipPlane] })));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0x0b1433, transparent: true, opacity: .55, clippingPlanes: [clipPlane] }));
+  edgeLines.push(e); g.add(e);
+  geo.computeBoundingBox(); g.userData.bb = geo.boundingBox.clone();
+  groups[k] = g; scene.add(g);
+}
+const oz = groups.base ? groups.base.userData.bb.max.z : 0;
+
+let mode = 'exploded';
+function layout() {
+  if (groups.base) groups.base.visible = mode !== 'lid';
+  if (groups.lid) {
+    groups.lid.visible = mode !== 'base';
+    groups.lid.position.z = mode === 'assembled' ? oz : mode === 'exploded' ? oz + 30 : 0;
+  }
+  const box = new THREE.Box3();
+  for (const g of Object.values(groups)) if (g.visible) { g.updateMatrixWorld(); box.expandByObject(g); }
+  return box;
+}
+function frame(box) {
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  // fit the bounding sphere to the narrower of the two FOVs (portrait phones are width-limited)
+  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect);
+  const r = s.length() / 2, dist = r / Math.sin(Math.min(vf, hf)) * 1.02;
+  camera.position.copy(c).add(new THREE.Vector3(0.65, -1, 0.7).normalize().multiplyScalar(dist));
+  controls.target.copy(c); controls.update();
+  $('dims').textContent = `View extents ${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm`;
+  grid.position.set(c.x, c.y, -0.01);
+  updateClip(box);
+}
+let curBox;
+function updateClip(box = curBox) {
+  curBox = box;
+  const ax = $('axis').value, t = $('clip').value / 1000;
+  const lo = box.min[ax] - 1, hi = box.max[ax] + 1;
+  clipPlane.normal.set(ax === 'x' ? -1 : 0, ax === 'y' ? -1 : 0, 0);
+  clipPlane.constant = lo + (hi - lo) * t;                 // keeps everything with coord <= cut
+}
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  frame(layout());
+}
+document.querySelector('.seg').addEventListener('click', e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); });
+$('spin').addEventListener('change', e => controls.autoRotate = e.target.checked);
+$('edges').addEventListener('change', e => edgeLines.forEach(l => l.visible = e.target.checked));
+$('clip').addEventListener('input', () => updateClip());
+$('axis').addEventListener('change', () => updateClip());
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('spin').checked = !reduce; controls.autoRotate = !reduce;
+let touched = false;
+controls.addEventListener('start', () => { touched = true; controls.autoRotate = false; $('spin').checked = false; });
+
+const ro = new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!touched) frame(layout());
+});
+ro.observe(stage);
+setMode('exploded');
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>

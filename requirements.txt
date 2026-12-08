@@ -1,0 +1,10 @@
+# Versions the service was tested with (Dec 2026)
+build123d==0.14.0
+trimesh==5.2.2
+jsonschema==4.26.0
+matplotlib==3.11.2
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+httpx==0.29.0
+python-dotenv==1.2.3
+python-multipart==0.0.32

@@ -1,0 +1,14 @@
+# Optional: a Traefik file-provider route giving https://partgen.example.lan
+# Replace the host name with yours and 192.168.1.XXX with the partgen PC's fixed LAN IP.
+http:
+  routers:
+    partgen:
+      rule: "Host(`partgen.example.lan`)"
+      entryPoints: [websecure]
+      service: partgen
+      tls: {}
+  services:
+    partgen:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.1.XXX:8000"
