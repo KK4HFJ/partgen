@@ -145,7 +145,7 @@
         },
         "inputType": "binary",
         "binaryPropertyName": "data",
-        "text": "=A user of partgen (a tool that designs 3D-printed boxes and mounting plates for electronics boards) attached this photo earlier in the chat. The image is upright as the camera saw it.\n\nAnswer this question about it:\n\n{{ $('When called by partgen agent').item.json.question || 'Describe what matters for designing a part around this board.' }}\n\nAnswer only from what you can see. Say which edge (long or short) and which side of the image (left, right, top, bottom) things are on. Don't estimate millimetres unless a ruler or a known part gives the scale, and then say how you got the number. If you can't tell, say so plainly.",
+        "text": "=A user of partgen (a tool that designs 3D-printed boxes and mounting plates for electronics boards) attached this photo earlier in the chat. The image is upright as the camera saw it.\n\nAnswer this question about it:\n\n{{ $('When called by partgen agent').item.json.question || 'Describe what matters for designing a part around this board.' }}\n\nAnswer only from what you can see. Say which edge (long or short) and which side of the image (left, right, top, bottom) things are on. Don't estimate millimeters unless a ruler or a known part gives the scale, and then say how you got the number. If you can't tell, say so plainly.",
         "simplify": true,
         "options": {
           "maxTokens": 2000

@@ -25,7 +25,7 @@ client = TestClient(app)
 
 def phone_photo(w=4000, h=3000, orientation=6):
     """A 4000x3000 sensor image stored sideways with EXIF 'rotate 90 CW' (6), like most phone portraits.
-    The left half is red, the right half blue, so the rotation can be checked by colour."""
+    The left half is red, the right half blue, so the rotation can be checked by color."""
     im = Image.new("RGB", (w, h), (0, 0, 255))
     im.paste((255, 0, 0), (0, 0, w // 2, h))
     exif = Image.Exif()

@@ -1,7 +1,7 @@
 {
   "family": "enclosure",
   "name": "esp32_devkit_headers_box",
-  "intent": "Box for a 30-pin ESP32 DevKit with pins-down headers, dropped onto four pegs through its holes and held down by tubes under the lid that press on the board round each hole (the antenna-end holes are too close to the last pins for screw standoffs); Dupont jumpers plug onto the pins from under the box through two slots in the floor. Headers measured: same as the S3 board (spacer 2.6, 5.5 mm below, 1.5 above), rows 25.4 apart (26 mm outside to outside); first pin centre 10 mm from the USB end, so the rows sit toward the antenna end, not centred. Slots 40 mm long, as on a box that fits well. Board 1.45 mm thick. Micro-USB top 4.0 mm above the board's bottom face.",
+  "intent": "Box for a 30-pin ESP32 DevKit with pins-down headers, dropped onto four pegs through its holes and held down by tubes under the lid that press on the board around each hole (the antenna-end holes are too close to the last pins for screw standoffs); Dupont jumpers plug onto the pins from under the box through two slots in the floor. Headers measured: same as the S3 board (spacer 2.6, 5.5 mm below, 1.5 above), rows 25.4 apart (26 mm outside to outside); first pin center 10 mm from the USB end, so the rows sit toward the antenna end, not centered. Slots 40 mm long, as on a box that fits well. Board 1.45 mm thick. Micro-USB top 4.0 mm above the board's bottom face.",
   "params": {
     "inner": {
       "x": 70,

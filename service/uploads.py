@@ -32,7 +32,7 @@ def is_pdf(name: str, ctype: str, raw: bytes):
     return raw[:5] == b"%PDF-" or (ctype or "").lower() == "application/pdf" or (name or "").lower().endswith(".pdf")
 
 
-def normalise_image(raw: bytes):
+def normalize_image(raw: bytes):
     """Bytes of any image Pillow reads -> (jpeg bytes, info). Raises UploadError with a reason a person can act on."""
     if not raw:
         raise UploadError("the file is empty")
@@ -76,14 +76,14 @@ def check_pdf(raw: bytes):
 
 
 def store(root: Path, session: str, name: str, raw: bytes, ctype: str = ""):
-    """Check, normalise and save one upload. Returns its record (never raises: a failure is a record with ok false)."""
+    """Check, normalize and save one upload. Returns its record (never raises: a failure is a record with ok false)."""
     pdf = is_pdf(name, ctype, raw)
     rec = {"name": name or ("datasheet.pdf" if pdf else "photo"), "kind": "pdf" if pdf else "photo", "ok": False}
     if not SESSION_RE.match(session or ""):
         rec["error"] = "missing or bad session id"
         return rec
     try:
-        data, info = check_pdf(raw) if pdf else normalise_image(raw)
+        data, info = check_pdf(raw) if pdf else normalize_image(raw)
     except UploadError as e:
         rec["error"] = str(e)
         return rec

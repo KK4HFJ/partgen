@@ -72,7 +72,7 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
    and the note is saved with the message. The model sees a file only on the turn it's sent, so on later turns
    the agent works from these notes, and its read-only `view_upload` tool can look at the stored file again.
    It confirms with you anything it read from a photo, such as which edge a connector is on, before using it
-   in a spec, and it never takes millimetres from a photo.
+   in a spec, and it never takes millimeters from a photo.
 2. **The agent writes the spec.** It reads the schema from the service (`GET /schema`), picks a family and
    fills it in. For the `enclosure` family that's: inner dimensions, wall, floor, corner radius, lid thickness and screw (M2.5, M3 or M4,
    optionally countersunk), the PCB outline, standoff height, mounting holes and tallest component, the
@@ -101,7 +101,7 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
    - supports are always off;
    - every part gets a 5 mm outer brim, whatever the material: this printer's worn PEI sheet needs it.
      Only an explicit `"brim": "off"` removes it. The DIN clip is the one exception to the slicer brim: a brim
-     would fill its spring slot, so the clip carries its own brim ears, modelled at the corners clear of the
+     would fill its spring slot, so the clip carries its own brim ears, modeled at the corners clear of the
      slot, which you snap off after printing.
    The report shows the slicer's time and filament estimates and the exact command used.
 7. **Queueing** (`POST /jobs/{job}/print`) uploads the G-code to OctoPrint. From the chat it never starts a
@@ -138,7 +138,7 @@ partgen makes two part families so far:
   end) a screw standoff would block the last jumper; `headers.hold: "pegs"` drops the board onto thin pegs
   through its holes instead, on posts trimmed clear of the slots, and tubes under the lid press on the board
   round each hole (`examples/esp32_devkit_headers_box.json`). Measure `first_pin` (many boards don't have
-  their rows centred, and a build without it warns); `slot_length` makes the slots longer than the row of
+  their rows centered, and a build without it warns); `slot_length` makes the slots longer than the row of
   jumper housings. Parts that stick past the
   board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
   a wall cut-out), so the board drops straight in from above and the lid closes them.
@@ -208,7 +208,7 @@ expose either to the internet.
 
 ## Print alerts (optional)
 
-You can get a message on your phone when a print starts, finishes, fails or is cancelled, by **Slack** or
+You can get a message on your phone when a print starts, finishes, fails or is canceled, by **Slack** or
 **Telegram**. It works on its own, alongside the chat page:
 
 1. **OctoPrint** sends each print event to an n8n webhook. It uses OctoPrint's built-in Events feature (a
@@ -218,7 +218,7 @@ You can get a message on your phone when a print starts, finishes, fails or is c
    time estimate from the end of the G-code, and writes a short message, for example
    `✅ PrintDone: esp32_devkit_box_lid.gcode, 41 m (estimate 35 m). Bed is ready to clear.`
    A failure includes the printer state, the error and the temperatures. Finished jobs (done, failed,
-   cancelled) also go into a `print_history` table, so you can compare estimates with real print times.
+   canceled) also go into a `print_history` table, so you can compare estimates with real print times.
 3. **One small "send message" workflow** delivers it, so the channel is a single node:
    - **Slack**: a bot sends you a direct message (what this setup uses);
    - **Telegram**: a bot sends the message to your chat ID instead.
@@ -235,7 +235,7 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
   - The ESP32-S3 box (`examples/esp32_s3_headers_box.json`): measured board, printed and fitted twice.
   - The 30-pin ESP32 DevKit boxes: board, holes, headers, pin positions, button and part heights all
     measured with calipers on one DevKit. The header box was printed and fitted; that print showed the
-    off-centre pin rows, which this version fixes (`first_pin`, pegs), and the fixed box hasn't been
+    off-center pin rows, which this version fixes (`first_pin`, pegs), and the fixed box hasn't been
     reprinted yet.
   - The snug DevKit box (`examples/esp32_devkit_snug_box.json`: plug lid, snap, button presses, tower vent)
     is **not test-printed yet**. Its fits (`lip_fit`, `snap_catch`, board clearance) are starting values.

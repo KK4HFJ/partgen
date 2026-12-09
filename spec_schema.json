@@ -262,7 +262,7 @@
                   "radio_tower",
                   "button"
                 ],
-                "description": "rect, circle, or radio_tower: a lid vent in the shape of the KK4HFJ radio tower icon (a mast with a dot on top, a base bar and two pairs of radio waves), set by 'width' and 'rotation'. button: a press for a button on the board, through the lid: a U-shaped slot leaves a springy tongue with a round pad (a keyhole), and a peg under the pad stops 0.5 mm above the button. center = the button's centre (measure it)."
+                "description": "rect, circle, or radio_tower: a lid vent in the shape of the KK4HFJ radio tower icon (a mast with a dot on top, a base bar and two pairs of radio waves), set by 'width' and 'rotation'. button: a press for a button on the board, through the lid: a U-shaped slot leaves a springy tongue with a round pad (a keyhole), and a peg under the pad stops 0.5 mm above the button. center = the button's center (measure it)."
               },
               "center": {
                 "type": "array",
@@ -328,7 +328,7 @@
                 "minimum": 4,
                 "maximum": 25,
                 "default": 7.5,
-                "description": "button only: pad centre to the tongue's joined end. Longer is softer to press."
+                "description": "button only: pad center to the tongue's joined end. Longer is softer to press."
               }
             }
           }
@@ -584,7 +584,7 @@
             },
             "first_pin": {
               "type": "number",
-              "description": "First pin center from the board's -X edge, measured with calipers. Always ask for it: the jumper slots are only 0.6 mm longer than the pin row, so if the pins are off by a millimetre or two the end pins sit past the slot ends, a jumper can't reach them and the board is pushed off its screw holes. Many boards have the rows off-centre (on a 30-pin ESP32 DevKit they sit toward the antenna end). Default, with a warning: the rows centered along the board."
+              "description": "First pin center from the board's -X edge, measured with calipers. Always ask for it: the jumper slots are only 0.6 mm longer than the pin row, so if the pins are off by a millimeter or two the end pins sit past the slot ends, a jumper can't reach them and the board is pushed off its screw holes. Many boards have the rows off-center (on a 30-pin ESP32 DevKit they sit toward the antenna end). Default, with a warning: the rows centered along the board."
             },
             "pitch": {
               "type": "number",
@@ -621,7 +621,7 @@
               "type": "number",
               "minimum": 5,
               "maximum": 200,
-              "description": "Length of each jumper slot through the floor, centred on its pin row. Default: the jumper housings side by side plus 0.6 mm (pins x pitch + 0.62). Longer gives room for measuring error at the end pins (a 15-pin DevKit box that fits well uses 40 mm), but the slot must stay clear of the posts under the board."
+              "description": "Length of each jumper slot through the floor, centered on its pin row. Default: the jumper housings side by side plus 0.6 mm (pins x pitch + 0.62). Longer gives room for measuring error at the end pins (a 15-pin DevKit box that fits well uses 40 mm), but the slot must stay clear of the posts under the board."
             },
             "hold": {
               "type": "string",

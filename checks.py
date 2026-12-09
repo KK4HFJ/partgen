@@ -63,9 +63,9 @@ def design_checks(d):
                 if v - 1.5 < 0 or v + 1.5 > iy:
                     errs.append("A pin row is off the board area or against a wall: check rows_center and row_spacing")
             if "first_pin" not in pcb["headers"]:
-                warns.append("first_pin not given, so the pin rows are assumed centred along the board. Many boards "
-                             "(the ESP32 DevKit among them) have them off-centre, and then the end pins sit past the "
-                             "jumper slots. Measure the first pin's centre from the board's -X edge and set first_pin")
+                warns.append("first_pin not given, so the pin rows are assumed centered along the board. Many boards "
+                             "(the ESP32 DevKit among them) have them off-center, and then the end pins sit past the "
+                             "jumper slots. Measure the first pin's center from the board's -X edge and set first_pin")
             if h["jumper_len"] < h["pins"] * h["pitch"]:
                 errs.append(f"slot_length {h['jumper_len']} mm is shorter than the row of jumper housings "
                             f"({h['pins'] * h['pitch']:.1f} mm): the end pins can't be reached")

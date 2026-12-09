@@ -10,7 +10,7 @@ LIGHT = np.array([0.4, -0.6, 0.8]) / np.linalg.norm([0.4, -0.6, 0.8])
 def _draw(ax, m, title, elev, azim):
     shade = 0.35 + 0.65 * np.clip(m.face_normals @ LIGHT, 0, 1)
     colors = np.c_[0.25 * shade, 0.55 * shade, 0.85 * shade, np.ones_like(shade)]
-    # Edges in the face colour close the hairline seams between triangles, which otherwise show as
+    # Edges in the face color close the hairline seams between triangles, which otherwise show as
     # dark hatching that the vision check can mistake for ribs.
     ax.add_collection3d(Poly3DCollection(m.triangles, facecolors=colors, edgecolors=colors, linewidths=0.3))
     lo, hi = m.bounds; c = (lo + hi) / 2; r = (hi - lo).max() / 2

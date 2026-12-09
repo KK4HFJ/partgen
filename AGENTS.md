@@ -101,7 +101,7 @@ Typical order for a new feature in a family:
 1. **Schema:** add the field to `spec_schema.json`, with a default and a description.
 2. **Resolve:** derive the numbers in the family's `resolve()`, keeping defaults there and not in the
    geometry code.
-3. **Geometry:** build it in `build_base()` / `build_lid()` (or the plate equivalents). Work in millimetres.
+3. **Geometry:** build it in `build_base()` / `build_lid()` (or the plate equivalents). Work in millimeters.
    Cut-outs use face coordinates: `u` along the face, `v` up from the inside floor.
 4. **Checks:** add design checks for the ways it can go wrong. An **error** means the part can't work. A
    **warning** means it might print badly, or needs the user's attention.

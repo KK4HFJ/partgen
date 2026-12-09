@@ -51,7 +51,7 @@ Its webhook trigger is only for testing from the editor or an MCP client: live c
 
 **octoprint-events.json: "octoprint events"** (optional, for print alerts)
 
-OctoPrint posts `event=<name>` to `POST /webhook/octoprint-events` when a print starts, finishes, fails, is cancelled, paused or resumed, or the printer reports an error. The workflow reads `/api/job` and `/api/printer` with a **read-only** OctoPrint key, takes PrusaSlicer's time estimate from the end of the G-code, and sends a message through "send message", for example `✅ PrintDone: box_lid.gcode, 41 m (estimate 35 m). Bed is ready to clear.` Finished jobs are added to the Postgres table `print_history` (file, result, actual and estimated seconds, filament). It never controls the printer.
+OctoPrint posts `event=<name>` to `POST /webhook/octoprint-events` when a print starts, finishes, fails, is canceled, paused or resumed, or the printer reports an error. The workflow reads `/api/job` and `/api/printer` with a **read-only** OctoPrint key, takes PrusaSlicer's time estimate from the end of the G-code, and sends a message through "send message", for example `✅ PrintDone: box_lid.gcode, 41 m (estimate 35 m). Bed is ready to clear.` Finished jobs are added to the Postgres table `print_history` (file, result, actual and estimated seconds, filament). It never controls the printer.
 
 ## Credentials you need
 

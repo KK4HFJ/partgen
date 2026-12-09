@@ -148,7 +148,7 @@ def _resolve_headers(d, pcb):
     h["board_top"] = h["board_z"] + pcb["thickness"]
     h["engage"] = h["pin_below"]                       # the housings come up to the spacer: the whole pin
     h["jumper_len"] = h.get("slot_length") or round(n * pitch + 0.62, 2)   # default: housings side by side + 0.6 mm
-    # two pads between the rows, clear of the jumper housings (2.54 mm square, centred on each row)
+    # two pads between the rows, clear of the jumper housings (2.54 mm square, centered on each row)
     h["pad_h"] = max(h["row_spacing"] - 2 * (HDR_JUMPER / 2 + 1.5), 2.0)
     h["pads"] = [(ox + PAD_INSET + PAD_W / 2, oy + h["rows_center"]),
                  (ox + pcb["x"] - PAD_INSET - PAD_W / 2, oy + h["rows_center"])]
@@ -165,7 +165,7 @@ def _lid_ribs(d):
 
 def _snap_prism(length, y_face, out, z_mid, e):
     """Ridge (or groove tool) with a sloped face above and below: triangle e deep, 2.5e tall, on a face at
-    y = y_face, pointing out (+1/-1) across it, centred at z_mid, `length` long along X. (A box that is
+    y = y_face, pointing out (+1/-1) across it, centered at z_mid, `length` long along X. (A box that is
     longer in Y gets everything rotated by 90 degrees by the caller.)"""
     h = e * SNAP_SLOPE
     pts = [(y_face - out * 0.02, z_mid - h), (y_face + out * e, z_mid), (y_face - out * 0.02, z_mid + h)]
@@ -183,7 +183,7 @@ def _snap_sides(d):
 
 
 def _snap_zmid_lid(d):
-    """Ridge centre in lid coords (lid underside z=0, lip below): its lower 45-degree face ends 0.2 mm above
+    """Ridge center in lid coords (lid underside z=0, lip below): its lower 45-degree face ends 0.2 mm above
     the lip's tip, so the tip leads it in."""
     return -d["lip_depth"] + d["snap_catch"] * SNAP_SLOPE + 0.2
 
@@ -201,7 +201,7 @@ def _lid_tubes(d):
 
 
 def btn_geom(c):
-    """Lid button: pad centre (u, v), pad radius, and the tongue's far (hinge) end along its direction."""
+    """Lid button: pad center (u, v), pad radius, and the tongue's far (hinge) end along its direction."""
     rp = c.get("diameter", 3.0) / 2
     L = c.get("tongue_length", 7.5)
     du, dv = {"+u": (1, 0), "-u": (-1, 0), "+v": (0, 1), "-v": (0, -1)}[c.get("tongue", "+v")]

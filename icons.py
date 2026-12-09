@@ -3,7 +3,7 @@ piece is left to drop out of the part.
 
 radio_tower: the KK4HFJ radio tower (kk4hfj.com icon), a mast with a dot on top, a base bar and two pairs
 of radio waves. Proportions measured from the 180 px site icon, in icon pixels; the tool is scaled so its
-overall width is `width` mm, centred on its bounding box, tower pointing to +Y before rotation.
+overall width is `width` mm, centered on its bounding box, tower pointing to +Y before rotation.
 """
 import math
 
@@ -16,7 +16,7 @@ DOT = (89.5, 47.5)
 DOT_R = 12.0
 MAST_W, MAST_BOTTOM = 14.0, 155.5
 BASE_Y, BASE_W, BASE_T = 155.5, 76.0, 10.0
-WAVES = [(23.5, 12.5), (47.0, 12.0)]        # (radius to the stroke's centre line, stroke width)
+WAVES = [(23.5, 12.5), (47.0, 12.0)]        # (radius to the stroke's center line, stroke width)
 WAVE_HALF_ANGLE = 48.0                       # each wave spans +-this about the horizontal
 
 # bounding box of the shape (icon px), for centring and for the checks
@@ -37,7 +37,7 @@ def min_web(width):
 
 
 def _p(x, y, s):
-    """icon px -> mm, centred on the bounding box, y up"""
+    """icon px -> mm, centered on the bounding box, y up"""
     return (x - (_X0 + _X1) / 2) * s, ((_Y0 + _Y1) / 2 - y) * s
 
 
