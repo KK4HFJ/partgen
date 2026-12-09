@@ -160,6 +160,28 @@ Output lands in `out/esp32_devkit_box/`: base and lid as STL and STEP, a preview
 Everything is meant for a trusted LAN. The service needs a token, but the chat page has no login, so don't
 expose either to the internet.
 
+## Print alerts (optional)
+
+You can get a message on your phone when a print starts, finishes, fails or is cancelled, by **Slack** or
+**Telegram**. It works on its own, alongside the chat page:
+
+1. **OctoPrint** sends each print event to an n8n webhook. It uses OctoPrint's built-in Events feature (a
+   `system` subscription that runs `curl`), with a shared secret in the request header so nothing else on
+   the network can post fake events.
+2. **n8n** reads the job and printer status with a **read-only** OctoPrint API key, picks up PrusaSlicer's
+   time estimate from the end of the G-code, and writes a short message, for example
+   `✅ PrintDone: esp32_devkit_box_lid.gcode, 41 m (estimate 35 m). Bed is ready to clear.`
+   A failure includes the printer state, the error and the temperatures. Finished jobs (done, failed,
+   cancelled) also go into a `print_history` table, so you can compare estimates with real print times.
+3. **One small "send message" workflow** delivers it, so the channel is a single node:
+   - **Slack**: a bot sends you a direct message (what this setup uses);
+   - **Telegram**: a bot sends the message to your chat ID instead.
+
+   Messages are plain text (no @mentions or links get through), capped at 4000 characters and limited to
+   20 per 10 minutes.
+
+Alerts only report. They never start, stop, pause or change anything on the printer; that stays with you.
+
 ## Before you trust a print
 
 - The ESP32 hole positions in the example are placeholders. DevKit clones vary, so measure your board.
