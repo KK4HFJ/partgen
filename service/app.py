@@ -9,7 +9,7 @@ import hashlib, hmac, html, json, os, re, secrets, sys, threading, time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
@@ -20,12 +20,14 @@ load_dotenv(ROOT / ".env")
 import run as pipeline          # noqa: E402
 import slice as slicer          # noqa: E402
 import send                     # noqa: E402
+from service import uploads     # noqa: E402
 
 TOKEN = os.environ.get("PARTGEN_TOKEN", "")
 VIEW_SECRET = (os.environ.get("PARTGEN_VIEW_SECRET") or TOKEN).encode()
 DATA = Path(os.environ.get("PARTGEN_DATA", ROOT / "jobs"))
 PUBLIC_BASE = os.environ.get("PARTGEN_PUBLIC_BASE", "").rstrip("/")   # e.g. http://192.168.1.50:8000
 CHAT_URL = os.environ.get("PARTGEN_CHAT_URL", "")                    # optional: link to the n8n chat page
+UPLOADS = DATA / "_uploads"       # chat photos and PDFs (not a job: JOB_RE never matches it)
 JOB_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
 BUILD_SLOTS = threading.Semaphore(int(os.environ.get("PARTGEN_PARALLEL", "2")))  # OCC is CPU-heavy
 
@@ -104,6 +106,33 @@ def build(spec: dict, refined_from: str = Query("")):
         out["viewer_url"] = link(f"/jobs/{job}/viewer?k={k}")
         out["preview_png_url"] = link(f"/jobs/{job}/files/{report['preview_png']}?k={k}")
     return out
+
+
+# ---------- chat uploads (photos, PDF datasheets) ----------
+@app.post("/uploads", dependencies=[Depends(require_token)])
+async def upload_files(request: Request, session: str = Query(...)):
+    """Every file in a multipart body (any field names), stored under an id for this chat session.
+    Photos: EXIF rotation applied and shrunk (id ph-...). PDFs: checked and kept as they are (id pd-...).
+    Returns {ok, uploads: [...]}, one record per file, in upload order. A file that can't be used is a record
+    with ok false and an error to tell the user; the others are still stored."""
+    form = await request.form()
+    recs = []
+    for _field, f in form.multi_items():
+        if not hasattr(f, "read"):
+            continue
+        recs.append(uploads.store(UPLOADS, session, f.filename or "", await f.read(), f.content_type or ""))
+    return {"ok": all(r["ok"] for r in recs), "uploads": recs}
+
+
+@app.get("/uploads/{uid}", dependencies=[Depends(require_token)])
+def get_upload(uid: str, session: str = Query(...)):
+    """The stored file (an upright, shrunk JPEG, or the PDF). The session must match: a chat only sees its own files."""
+    m = uploads.meta(UPLOADS, uid)
+    if not m or not hmac.compare_digest(m.get("session", ""), session):
+        raise HTTPException(404, "no such file in this chat")
+    return FileResponse(uploads.path_of(UPLOADS, uid), media_type=m["media_type"],
+                        headers={"X-Upload-Name": re.sub(r"[^\w.() -]", "_", m["name"])[:120],
+                                 "Cache-Control": "no-store"})
 
 
 @app.get("/jobs/{job}", dependencies=[Depends(require_token)])

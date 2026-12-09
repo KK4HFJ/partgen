@@ -66,6 +66,13 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
 1. **You describe the part** in a chat web page served by n8n. You can attach photos of the board and PDF
    datasheets. The agent (Claude, with chat memory in Postgres so a conversation survives a browser restart)
    asks for whatever is missing, such as board size, hole positions, connector positions or component height.
+   Every attachment is stored by the service first (`POST /uploads`): photos are turned upright from their
+   EXIF rotation and shrunk to the model's size limit, and PDFs are checked. A separate Claude call writes a
+   note about each file (what the photo shows, the dimensions printed in the datasheet, with page numbers),
+   and the note is saved with the message. The model sees a file only on the turn it's sent, so on later turns
+   the agent works from these notes, and its read-only `view_upload` tool can look at the stored file again.
+   It confirms with you anything it read from a photo, such as which edge a connector is on, before using it
+   in a spec, and it never takes millimetres from a photo.
 2. **The agent writes the spec.** It reads the schema from the service (`GET /schema`), picks a family and
    fills it in. For the `enclosure` family that's: inner dimensions, wall, floor, corner radius, lid thickness and screw (M2.5, M3 or M4,
    optionally countersunk), the PCB outline, standoff height, mounting holes and tallest component, the
@@ -145,9 +152,11 @@ views, registered in `families.py`.
 | `slice.py` | PrusaSlicer CLI wrapper. Maps intent (strength, outdoor) to a short whitelist of overrides; everything else comes from your exported profiles. |
 | `send.py` | OctoPrint upload, with a check that the printer is idle before anything starts. |
 | `run.py` | Command line: build one spec and write the results to `out/<name>/`. |
-| `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
+| `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, `/uploads`, the viewer). Bearer-token auth. `service/uploads.py` stores the chat's photos (upright, shrunk) and PDFs per chat session. |
+| `tests/` | `test_uploads.py`: the chat upload store (EXIF rotation, size, PDFs, one chat can't read another's files). Run `python tests/test_uploads.py`. |
+| `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
-| `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
+| `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
 | `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, on a DIN clip, and with jumper slots under its headers) and a relay + PIR plate with corner holes and with a DIN clip. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `docs/screenshots/` | The images in this README. |

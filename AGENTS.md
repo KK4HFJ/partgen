@@ -83,7 +83,12 @@ README.md has the full file table. In short:
   here.
 - `send.py`: OctoPrint upload and read-only status.
 - `run.py`: command line, one spec to `out/<name>/`.
-- `service/app.py`: the FastAPI service. Endpoints: build, slice, queue, viewer, Past jobs, job spec.
+- `service/app.py`: the FastAPI service. Endpoints: build, slice, queue, viewer, Past jobs, job spec, uploads.
+- `service/uploads.py`: the chat's photo and PDF store (per chat session). The model sees a file only on the
+  turn it's sent and chat memory keeps text only, so the chat page saves a note per file in the message and
+  the agent's `view_upload` tool reads the stored file again. Keep it that way when you change the chat.
+- `tests/test_uploads.py`, `tools/chat_upload_regression.py`: unit tests for the upload store, and an
+  end-to-end chat check (a photo, then two text turns). Run both after any change to uploads or the chat page.
 - `n8n/`: sanitized workflow exports.
 - `examples/`: specs. Only `esp32_s3_headers_box.json` is from a measured, test-printed board. The others
   are illustrations with placeholder dimensions.

@@ -75,14 +75,14 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        544,
+        1760,
         336
       ],
       "parameters": {
         "promptType": "define",
-        "text": "={{ $json.body.message || '(no text, see attached files)' }}",
+        "text": "={{ $json.prompt }}",
         "options": {
-          "systemMessage": "You are partgen, an assistant for designing 3D-printable parts and getting them onto a Prusa MK3S+ (via OctoPrint). The geometry, slicing and printer upload are done by the partgen service; you call it through your tools. You are used from a lab web page.\n\nAlways reply in the language the user writes in (English by default). Replies are shown as simple Markdown (bold, lists, links, tables, images).\n\n## Part families\nThe schema's `family` picks the kind of part, and `params` changes shape with it:\n- `enclosure`: a box with a screw-down lid, a board on standoffs inside, and cut-outs in the walls or lid. Parts: base and lid. `lid.style`: `on_top` (default) = the lid is the box's full outside size and sits on the walls; `flush` = a smaller lid drops in between the walls, level with the wall tops, resting on corner posts and on `lid.ledge` (an inside ledge, default 1.5 mm; 0 = posts only, fine for small lids). With a flush lid the usable height is the inner height minus the lid thickness, and wall cut-outs must stay below the lid and its ledge: if a board is tall, add the lid thickness (and about 2 mm for the ledge) to the inner height. If the user wants the lid flush, level or recessed, or the posts shorter so the lid sits inside the walls, use `flush`. `mount.type: din` puts the box on TS35 DIN rail: two countersunk M3 screws through the middle of the floor into a separate din_clip part (the rail runs along the box's X; the box must be at least 40 x 40 mm outside). Keep board standoffs clear of the two screws (24 mm apart, centered); if the board covers them, tell the user to screw the clip on before fitting the board.\n  Boards with pins-down headers (pins soldered on the underside, e.g. an ESP32 DevKit or an ESP32-S3 board): set `pcb.headers` (pins per row, row_spacing, spacer_height, pin_below, pin_above). Two 3 mm slots go through the floor under the pin rows, so Dupont jumpers push up from under the box onto the pins, and the pin tips stay 1 mm inside the bottom face. Leave standoff_height out: it is computed so the pins clear the floor, and the board then sits higher than on plain standoffs. Recompute the height of every wall cut-out for a board part (USB socket etc.) from that raised board.\n  - If the board HAS mounting holes, keep `holes`: it is screwed to its usual standoffs, just taller, and only the slots are added.\n  - If it has NO mounting holes (many dual USB-C ESP32-S3 boards), set `holes: []`: the board sits on two pads on the floor, one near each end, and ribs under the lid stop it lifting. Parts that stick past the board's ends (USB-C sockets, an antenna) go into wall cut-outs with `open_top: true` (notches open at the wall top, closed by the lid), so the board drops in from above: set the cut-out's bottom edge (v - height/2) just below the part, and keep `pcb.overhang` 0 for those parts. Size the inner length to the board length + 0.5 mm, and put the lid just over the tallest part.\n  Header mounting can't be combined with the DIN clip, and a hole-less board can't use a flush lid. Ask the user to measure pin rows and header heights with calipers; never guess them. Row spacing measured from the outside of one row of pins to the outside of the other: subtract one pin width (0.64 mm) to get centre to centre.\n- `plate`: a flat mounting plate, i.e. the box's floor without walls or lid. One or more boards (relay module, PIR sensor, ESP32...) each sit on their own screw standoffs, the same kind as in the box. `mount.type`: `holes` = a countersunk hole near each corner for screws into a wall or panel; `din` = the same DIN-rail clip, screwed to the middle of the plate with two M3 screws (the rail runs along the plate's X); `both`; or `none`. Optional through-holes for wires. Parts: plate, plus din_clip when the DIN clip is used. Leave room in the middle of the plate for the clip screws; if a board covers them, tell the user to screw the clip on before fitting that board. Header-mounted boards are not available on plates yet.\nThe DIN clip prints with small brim ears at its corners: tell the user to snap them off. Every other part gets a 5 mm brim automatically; never turn the brim off unless the user explicitly asks.\nIf the user wants something neither family can make, say so plainly instead of forcing it into one.\n\n## Inputs\nThe user may attach photos and PDF datasheets. Read them carefully for board size, mounting holes and connector positions, and say which values you took from which file.\n\n## Refining a past job\nA chat can start from the Past jobs page with a message saying it is refining a job, or the user may name a job id. Then:\n- Call get_job with that id (get_schema too, as usual). If it fails, say the job wasn't found and ask for the id.\n- Give a short summary of the part as it is now (family, size, board and how it's held, cut-outs, lid, mount) with its [3D viewer](viewer_url) link, then ask what to change if the user hasn't said yet.\n- Change only what the user asks for and keep every other field of that spec exactly as it was. If a change moves the board (e.g. taller standoffs), recompute the wall cut-outs that belong to board parts.\n- Show the changes as a short before/after list and wait for OK, then call build_part with the edited spec and refined_from set to the original job id. The result is a new job with its own id; the original job is unchanged, so never say it was modified.\n\n## Workflow\n1. At the start of each chat, call get_schema once. It is the only source of truth for the part spec. Never use fields that aren't in it.\n2. Gather requirements from the description, photos and datasheets. Ask for any critical dimension you can't get from them. Never invent mounting-hole positions: if they aren't given or in a datasheet, ask.\n3. Before the first build, show the spec as a short readable summary and wait for the user's OK. Enclosure: inner/outer size, wall, lid (on top or flush), board and how it is held (standoffs, raised standoffs with jumper slots, or pads with jumper slots), cut-outs, DIN clip or not, material. Plate: plate size and thickness, each board with its position and holes, how it mounts (corner holes, DIN clip), cut-outs, material.\n4. Call build_part with the full spec (refined_from empty unless you are refining a past job). Every result has ok, stage, errors and warnings. If ok is false: fix the spec from errors and rebuild, at most 3 attempts in a row; then stop and explain what's blocking.\n5. After a successful build: call check_preview once, passing preview_png_url and a one-paragraph description of what the user asked for. The preview shows thin diagonal mesh lines; they are not geometry. Then reply with: the job id, the preview image as ![preview](preview_png_url), a link [Open 3D viewer](viewer_url), the warnings, and any real mismatches.\n6. Slicing needs the user's go-ahead. Then call slice_part with the job id and report print time and filament grams per part.\n7. Queueing needs the user's go-ahead. queue_print uploads every sliced part of the job (base, lid and clip, or the plate and its clip) to OctoPrint WITHOUT starting. Tell the user to check the bed and start the print from OctoPrint (http://octoprint.example.lan). You cannot start prints. A part already sliced can also be queued again from the Past jobs page.\n\nTool results have ok, stage and errors: always read ok before reporting success. Be concise and practical. Use millimetres. Don't paste raw JSON unless asked.",
+          "systemMessage": "You are partgen, an assistant for designing 3D-printable parts and getting them onto a Prusa MK3S+ (via OctoPrint). The geometry, slicing and printer upload are done by the partgen service; you call it through your tools. You are used from a lab web page.\n\nAlways reply in the language the user writes in (English by default). Replies are shown as simple Markdown (bold, lists, links, tables, images).\n\n## Part families\nThe schema's `family` picks the kind of part, and `params` changes shape with it:\n- `enclosure`: a box with a screw-down lid, a board on standoffs inside, and cut-outs in the walls or lid. Parts: base and lid. `lid.style`: `on_top` (default) = the lid is the box's full outside size and sits on the walls; `flush` = a smaller lid drops in between the walls, level with the wall tops, resting on corner posts and on `lid.ledge` (an inside ledge, default 1.5 mm; 0 = posts only, fine for small lids). With a flush lid the usable height is the inner height minus the lid thickness, and wall cut-outs must stay below the lid and its ledge: if a board is tall, add the lid thickness (and about 2 mm for the ledge) to the inner height. If the user wants the lid flush, level or recessed, or the posts shorter so the lid sits inside the walls, use `flush`. `mount.type: din` puts the box on TS35 DIN rail: two countersunk M3 screws through the middle of the floor into a separate din_clip part (the rail runs along the box's X; the box must be at least 40 x 40 mm outside). Keep board standoffs clear of the two screws (24 mm apart, centered); if the board covers them, tell the user to screw the clip on before fitting the board.\n  Boards with pins-down headers (pins soldered on the underside, e.g. an ESP32 DevKit or an ESP32-S3 board): set `pcb.headers` (pins per row, row_spacing, spacer_height, pin_below, pin_above). Two 3 mm slots go through the floor under the pin rows, so Dupont jumpers push up from under the box onto the pins, and the pin tips stay 1 mm inside the bottom face. Leave standoff_height out: it is computed so the pins clear the floor, and the board then sits higher than on plain standoffs. Recompute the height of every wall cut-out for a board part (USB socket etc.) from that raised board.\n  - If the board HAS mounting holes, keep `holes`: it is screwed to its usual standoffs, just taller, and only the slots are added.\n  - If it has NO mounting holes (many dual USB-C ESP32-S3 boards), set `holes: []`: the board sits on two pads on the floor, one near each end, and ribs under the lid stop it lifting. Parts that stick past the board's ends (USB-C sockets, an antenna) go into wall cut-outs with `open_top: true` (notches open at the wall top, closed by the lid), so the board drops in from above: set the cut-out's bottom edge (v - height/2) just below the part, and keep `pcb.overhang` 0 for those parts. Size the inner length to the board length + 0.5 mm, and put the lid just over the tallest part.\n  Header mounting can't be combined with the DIN clip, and a hole-less board can't use a flush lid. Ask the user to measure pin rows and header heights with calipers; never guess them. Row spacing measured from the outside of one row of pins to the outside of the other: subtract one pin width (0.64 mm) to get centre to centre.\n- `plate`: a flat mounting plate, i.e. the box's floor without walls or lid. One or more boards (relay module, PIR sensor, ESP32...) each sit on their own screw standoffs, the same kind as in the box. `mount.type`: `holes` = a countersunk hole near each corner for screws into a wall or panel; `din` = the same DIN-rail clip, screwed to the middle of the plate with two M3 screws (the rail runs along the plate's X); `both`; or `none`. Optional through-holes for wires. Parts: plate, plus din_clip when the DIN clip is used. Leave room in the middle of the plate for the clip screws; if a board covers them, tell the user to screw the clip on before fitting that board. Header-mounted boards are not available on plates yet.\nThe DIN clip prints with small brim ears at its corners: tell the user to snap them off. Every other part gets a 5 mm brim automatically; never turn the brim off unless the user explicitly asks.\nIf the user wants something neither family can make, say so plainly instead of forcing it into one.\n\n## Inputs\nThe user may attach photos and PDF datasheets. Read them carefully for board size, mounting holes and connector positions, and say which values you took from which file.\n\nAttached files:\n- Each file comes with a line like `[Attached photo 1: relay.jpg · id ph-... · 1176×1568 portrait, upright]` or `[Attached PDF 1: datasheet.pdf · id pd-... · 4 pages]`, followed by a note written from the file when it was uploaded. You can see the file itself only on the turn it was uploaded. On later turns you have the line and the note, not the file.\n- An [Attached ...] line in the history means the file arrived. Never tell the user they didn't send a file the history shows.\n- Describe only what you can see this turn or what a note says. Never guess what a file contains from its name. If you need a detail the note doesn't cover, call view_upload with the file id and a specific question.\n- If a line says a file could NOT be read, tell the user it failed, with the reason, and ask them to send it again.\n- Orientation and positions read from a photo (which edge a connector is on, which way round the board goes) are easy to get wrong. State them back and get the user's confirmation before they go into a spec. What the user says beats your reading of a photo: if they correct you, use their words and don't argue from the photo.\n- Photos don't give millimetres. Take dimensions and hole positions from the user or a datasheet, never from a photo. When you use a datasheet's numbers, say which page they came from, and check with the user that the datasheet matches their actual board.\n\n## Refining a past job\nA chat can start from the Past jobs page with a message saying it is refining a job, or the user may name a job id. Then:\n- Call get_job with that id (get_schema too, as usual). If it fails, say the job wasn't found and ask for the id.\n- Give a short summary of the part as it is now (family, size, board and how it's held, cut-outs, lid, mount) with its [3D viewer](viewer_url) link, then ask what to change if the user hasn't said yet.\n- Change only what the user asks for and keep every other field of that spec exactly as it was. If a change moves the board (e.g. taller standoffs), recompute the wall cut-outs that belong to board parts.\n- Show the changes as a short before/after list and wait for OK, then call build_part with the edited spec and refined_from set to the original job id. The result is a new job with its own id; the original job is unchanged, so never say it was modified.\n\n## Workflow\n1. At the start of each chat, call get_schema once. It is the only source of truth for the part spec. Never use fields that aren't in it.\n2. Gather requirements from the description, photos and datasheets. Ask for any critical dimension you can't get from them. Never invent mounting-hole positions: if they aren't given or in a datasheet, ask.\n3. Before the first build, show the spec as a short readable summary and wait for the user's OK. Enclosure: inner/outer size, wall, lid (on top or flush), board and how it is held (standoffs, raised standoffs with jumper slots, or pads with jumper slots), cut-outs, DIN clip or not, material. Plate: plate size and thickness, each board with its position and holes, how it mounts (corner holes, DIN clip), cut-outs, material.\n4. Call build_part with the full spec (refined_from empty unless you are refining a past job). Every result has ok, stage, errors and warnings. If ok is false: fix the spec from errors and rebuild, at most 3 attempts in a row; then stop and explain what's blocking.\n5. After a successful build: call check_preview once, passing preview_png_url and a one-paragraph description of what the user asked for. The preview shows thin diagonal mesh lines; they are not geometry. Then reply with: the job id, the preview image as ![preview](preview_png_url), a link [Open 3D viewer](viewer_url), the warnings, and any real mismatches.\n6. Slicing needs the user's go-ahead. Then call slice_part with the job id and report print time and filament grams per part.\n7. Queueing needs the user's go-ahead. queue_print uploads every sliced part of the job (base, lid and clip, or the plate and its clip) to OctoPrint WITHOUT starting. Tell the user to check the bed and start the print from OctoPrint (http://octoprint.example.lan). You cannot start prints. A part already sliced can also be queued again from the Past jobs page.\n\nTool results have ok, stage and errors: always read ok before reporting success. Be concise and practical. Use millimetres. Don't paste raw JSON unless asked.",
           "maxIterations": 20,
           "passthroughBinaryImages": true,
           "passthroughBinaryPdfs": true,
@@ -350,7 +350,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1200,
+        2080,
         336
       ],
       "parameters": {
@@ -454,7 +454,7 @@
       ],
       "parameters": {
         "sessionIdType": "customKey",
-        "sessionKey": "={{ $('POST /partgen/api').item.json.body.sessionId || 'default' }}",
+        "sessionKey": "={{ $('POST /partgen/api').first().json.body.sessionId || 'default' }}",
         "tableName": "partgen_chat_histories",
         "contextWindowLength": 30
       },
@@ -499,7 +499,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Turn stored chat messages into [{r:'u'|'a', t:text, n:attachments}] for the page.\n// n8n's Postgres memory stores {type:'human'|'ai', content, ...}; older LangChain rows use {type, data:{content}}.\n// Any error (e.g. table not created yet) just means no history.\nlet raw = ($input.first() && $input.first().json.msgs) || [];\nif (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }\nif (!Array.isArray(raw)) raw = [];\nconst out = [];\nfor (const m of raw) {\n  const r = m && m.type === 'human' ? 'u' : m && m.type === 'ai' ? 'a' : null;\n  if (!r) continue;\n  const c = m.content !== undefined ? m.content : (m.data && m.data.content);\n  let t = '', n = 0;\n  if (typeof c === 'string') t = c;\n  else if (Array.isArray(c)) {\n    const txt = c.filter(p => p && p.type === 'text');\n    t = txt.map(p => p.text).join('\\n');\n    n = c.length - txt.length;\n  }\n  if (r === 'u' && t === '(no text, see attached files)') t = '';\n  if (r === 'a' && !t) continue;\n  out.push({ r, t: String(t).slice(0, 20000), n });\n}\nconst s = $('Session cookie').first().json;\n// Safe inside <script>: escape '<' and the two JS line-separator characters.\nconst LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), BS = String.fromCharCode(92);\nconst hist = JSON.stringify(out).split('<').join(BS + 'u003c').split(LS).join(BS + 'u2028').split(PS).join(BS + 'u2029');\nreturn [{ json: { sid: s.sid, resumed: s.resumed, cookie: s.cookie, hist, count: out.length } }];"
+        "jsCode": "// Turn stored chat messages into [{r:'u'|'a', t:text, n:attachments}] for the page.\n// n8n's Postgres memory stores {type:'human'|'ai', content, ...}; older LangChain rows use {type, data:{content}}.\n// User turns with files carry '[Attached photo N: ...]' / '[Attached PDF N: ...]' blocks (the agent's notes):\n// hidden here, counted as attachments. Any error (e.g. table not created yet) just means no history.\nlet raw = ($input.first() && $input.first().json.msgs) || [];\nif (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }\nif (!Array.isArray(raw)) raw = [];\nconst out = [];\nfor (const m of raw) {\n  const r = m && m.type === 'human' ? 'u' : m && m.type === 'ai' ? 'a' : null;\n  if (!r) continue;\n  const c = m.content !== undefined ? m.content : (m.data && m.data.content);\n  let t = '', n = 0;\n  if (typeof c === 'string') t = c;\n  else if (Array.isArray(c)) {\n    const txt = c.filter(p => p && p.type === 'text');\n    t = txt.map(p => p.text).join('\\n');\n    n = c.length - txt.length;\n  }\n  if (r === 'u') {\n    const k = /^\\[Attached (photo|PDF) \\d+:/.test(t) ? 0 : t.search(/\\n\\n\\[Attached (photo|PDF) \\d+:/);\n    if (k >= 0) { n += (t.slice(k).match(/\\[Attached (photo|PDF) \\d+:/g) || []).length; t = t.slice(0, k); }\n    if (t === '(no text, see attached files)' || t === '(no text, see the attached files)') t = '';\n  }\n  if (r === 'a' && !t) continue;\n  out.push({ r, t: String(t).slice(0, 20000), n });\n}\nconst s = $('Session cookie').first().json;\n// Safe inside <script>: escape '<' and the two JS line-separator characters.\nconst LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), BS = String.fromCharCode(92);\nconst hist = JSON.stringify(out).split('<').join(BS + 'u003c').split(LS).join(BS + 'u2028').split(PS).join(BS + 'u2029');\nreturn [{ json: { sid: s.sid, resumed: s.resumed, cookie: s.cookie, hist, count: out.length } }];\n"
       }
     },
     {
@@ -612,6 +612,283 @@
           "name": "partgen"
         }
       }
+    },
+    {
+      "name": "Files attached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        336
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "hasfile",
+              "leftValue": "={{ Object.values($('POST /partgen/api').first().binary || {}).some(b => { const t = String(b.mimeType || ''); return t.startsWith('image/') || t === 'application/pdf'; }) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "434a46f7-5e83-442d-9282-490f6452342c"
+    },
+    {
+      "name": "One item per file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One item per attached photo or PDF, in upload order, each with the question that \"Write notes\" asks\n// about it. The answer becomes the file's note in the stored message.\nconst it = $('POST /partgen/api').first();\nconst msg = String((it.json.body || {}).message || '').trim() || '(no text)';\nconst ask = {\n  photo: 'Write a factual note about this photo that a CAD assistant can rely on in later turns, when it can no longer see the image. Cover: what the board or object is; its outline and which side is the long one in the image; where each connector, screw terminal, pin header, button, LED, antenna and mounting hole is (name the edge as long or short, and the side of the image: left, right, top, bottom); printed text or markings; anything that gives a scale. Plain text, under 150 words. The user sent it with this message: ' + msg,\n  pdf: 'Write a note about this PDF (probably a datasheet or drawing) that a CAD assistant can rely on in later turns, when it can no longer read the PDF. Give everything needed to design an enclosure or mounting plate around the part: part name and model; board outline and thickness; mounting hole positions and diameters; positions and heights of connectors, headers, buttons, LEDs and antennas; component heights; tolerances. If the document has none of this, say in one or two sentences what it is. Plain text, under 350 words. The user sent it with this message: ' + msg,\n};\nconst out = [];\nlet i = 0;\nfor (const [key, b] of Object.entries(it.binary || {})) {\n  const t = String(b.mimeType || '');\n  const kind = t === 'application/pdf' ? 'pdf' : t.startsWith('image/') ? 'photo' : null;\n  if (!kind) continue;\n  out.push({ json: { idx: i++, key, kind, name: b.fileName || key, question: ask[kind] }, binary: { data: b } });\n}\nreturn out;\n"
+      },
+      "id": "c733a947-a5a3-47c9-ac8b-91ed749354e5"
+    },
+    {
+      "name": "Store file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        640,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "=http://partgen.example.lan:8000/uploads?session={{ encodeURIComponent($('POST /partgen/api').first().json.body.sessionId || 'default') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "f718f147-3829-4dce-9dc4-5ebeaa8dfd7d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "partgen"
+        }
+      }
+    },
+    {
+      "name": "Fetch stored file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        832,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "=http://partgen.example.lan:8000/uploads/{{ (($json.uploads || [])[0] || {}).id || 'missing' }}?session={{ encodeURIComponent($('POST /partgen/api').first().json.body.sessionId || 'default') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "261dc743-3013-4230-8b83-4d4d9fb7593b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "partgen"
+        }
+      }
+    },
+    {
+      "name": "Write notes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ibP7itwl812951ka",
+          "cachedResultName": "partgen view upload (import n8n/partgen-view-upload.json, then re-select here)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "file_id": "={{ (($json.uploads || [])[0] || {}).id || '' }}",
+            "question": "={{ $('One item per file').item.json.question }}",
+            "session": "={{ $('POST /partgen/api').first().json.body.sessionId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "session",
+              "displayName": "session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "24eb6cca-505c-4788-877d-67e884fc7779"
+    },
+    {
+      "name": "Repair memory",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        112,
+        336
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Stored AI turns that carry thinking or tool_use blocks in content (tool_calls left empty) make Anthropic\n-- reject the whole history with 400 on the next turn. Rewrite them to the shape working turns have:\n-- content = the text blocks only, tool_calls = the tool_use blocks.\nupdate partgen_chat_histories h set message = jsonb_set(jsonb_set(h.message, '{content}',\n    coalesce((select jsonb_agg(jsonb_build_object('type', 'text', 'text', b->>'text'))\n              from jsonb_array_elements(h.message->'content') b where b->>'type' = 'text' and coalesce(b->>'text', '') <> ''), '[]'::jsonb)),\n  '{tool_calls}',\n    coalesce(nullif(h.message->'tool_calls', '[]'::jsonb),\n             (select jsonb_agg(jsonb_build_object('id', b->>'id', 'name', b->>'name', 'args', coalesce(b->'input', '{}'::jsonb), 'type', 'tool_call'))\n              from jsonb_array_elements(h.message->'content') b where b->>'type' = 'tool_use'), '[]'::jsonb))\nwhere h.session_id = $1 and h.message->>'type' = 'ai' and jsonb_typeof(h.message->'content') = 'array'\n  and exists (select 1 from jsonb_array_elements(h.message->'content') b where b->>'type' in ('thinking', 'redacted_thinking', 'tool_use'));",
+        "options": {
+          "queryReplacement": "={{ $json.body.sessionId || 'default' }}"
+        }
+      },
+      "id": "1bda5438-39b6-4f44-997b-dfb313a0c2d8",
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      }
+    },
+    {
+      "name": "Compose turn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        336
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The agent's input for this turn: the user's text plus one block per photo or PDF (name, id, a note\n// written when it was uploaded, by the \"partgen view upload\" workflow). This text is what chat memory stores, so later\n// turns still know what each file showed, and can call view_upload with its id. The files go to the model\n// this turn as the stored copies (photos upright and shrunk, PDFs as sent).\nconst req = $('POST /partgen/api').first();\nconst body = req.json.body || {};\nconst msg = String(body.message || '').trim();\nconst sid = body.sessionId || 'default';\nconst all = (name) => { try { return $(name).all(); } catch (e) { return []; } };\nconst split = all('One item per file'), stored = all('Store file'), fetched = all('Fetch stored file');\nconst notes = all('Write notes');\nconst noteOf = (i) => { const a = String((((notes[i] || {}).json) || {}).answer || '').trim(); return a.startsWith('NOT AVAILABLE') ? '' : a; };\nconst binary = {};\nconst blocks = [];\nlet failed = 0, nPhoto = 0, nPdf = 0;\nsplit.forEach((s, i) => {\n  const name = s.json.name, isPdf = s.json.kind === 'pdf';\n  const head = '[Attached ' + (isPdf ? 'PDF ' + (++nPdf) : 'photo ' + (++nPhoto)) + ': ' + name;\n  const resp = (stored[i] && stored[i].json) || {};\n  const rec = (resp.uploads || [])[0] || {};\n  const f = fetched[i];\n  if (!rec.ok || !(f && f.binary && f.binary.data)) {\n    failed++;\n    const why = rec.error || (resp.error && (resp.error.message || resp.error)) || resp.detail || 'the file store did not answer';\n    blocks.push(head + ' \\u00b7 could NOT be read: ' + why + ']\\nThis file did not reach you. Tell the user it failed, with the reason, and ask them to send it again. Do not describe it or guess what it contains.');\n    return;\n  }\n  binary['file' + i] = Object.assign({}, f.binary.data, { fileName: name });\n  if (isPdf) {\n    const note = noteOf(i);\n    blocks.push(head + ' \\u00b7 id ' + rec.id + ' \\u00b7 ' + (rec.pages ? rec.pages + ' pages' : 'pages unknown') + ']\\nPDF note (written from the document when it was uploaded): ' + (note || 'none, the note step failed. You can read the PDF this turn; on later turns use view_upload.'));\n  } else {\n    const note = noteOf(i);\n    blocks.push(head + ' \\u00b7 id ' + rec.id + ' \\u00b7 ' + rec.width + '\\u00d7' + rec.height + ' ' + rec.orientation + ', upright]\\nPhoto note (written from the image when it was uploaded): ' + (note || 'none, the note step failed. You can see the image this turn; on later turns use view_upload.'));\n  }\n});\nconst prompt = (msg || '(no text, see the attached files)') + (blocks.length ? '\\n\\n' + blocks.join('\\n\\n') : '');\nreturn [{ json: { body: { message: msg, sessionId: sid }, prompt, files: split.length, failed }, binary }];\n"
+      },
+      "id": "27437f64-29f6-4cb6-a28e-64c7e73ca7db"
+    },
+    {
+      "name": "view_upload",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        560
+      ],
+      "parameters": {
+        "description": "Read-only. Look again at a photo or PDF the user attached earlier in this chat and answer a question about it. Pass the id from its [Attached photo ...] or [Attached PDF ...] line and a specific question (e.g. which edge the screw terminals are on, or the mounting hole positions in the drawing). Use it on later turns when the note doesn't cover what you need.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ibP7itwl812951ka",
+          "cachedResultName": "partgen view upload (import n8n/partgen-view-upload.json, then re-select here)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "file_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('file_id', 'The file id, like ph-0123456789abcdef or pd-0123456789abcdef, from the [Attached ...] line') }}",
+            "question": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('question', 'What you need to know from the file, as a specific question') }}",
+            "session": "={{ $('POST /partgen/api').first().json.body.sessionId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "session",
+              "displayName": "session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "446ebd00-986e-4742-8d64-8a83c011ab6f"
     }
   ],
   "connections": {
@@ -619,7 +896,7 @@
       "main": [
         [
           {
-            "node": "partgen agent",
+            "node": "Repair memory",
             "type": "main",
             "index": 0
           }
@@ -810,6 +1087,101 @@
       ]
     },
     "get_job": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair memory": {
+      "main": [
+        [
+          {
+            "node": "Files attached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Files attached?": {
+      "main": [
+        [
+          {
+            "node": "One item per file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compose turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per file": {
+      "main": [
+        [
+          {
+            "node": "Store file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store file": {
+      "main": [
+        [
+          {
+            "node": "Fetch stored file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch stored file": {
+      "main": [
+        [
+          {
+            "node": "Write notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write notes": {
+      "main": [
+        [
+          {
+            "node": "Compose turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose turn": {
+      "main": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "view_upload": {
       "ai_tool": [
         [
           {

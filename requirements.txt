@@ -3,6 +3,7 @@ build123d==0.14.0
 trimesh==5.2.2
 jsonschema==4.26.0
 matplotlib==3.11.2
+Pillow==13.0.0
 fastapi==0.165.2
 uvicorn[standard]==0.54.0
 httpx==0.29.0

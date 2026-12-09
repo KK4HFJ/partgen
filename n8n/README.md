@@ -1,19 +1,29 @@
 # n8n workflows for partgen
 
-Three n8n workflows that put a chat front end on the partgen service, and two optional ones that send you print alerts by Slack or Telegram. Import them in n8n under **Workflows > Import from file**.
+Four n8n workflows that put a chat front end on the partgen service, and two optional ones that send you print alerts by Slack or Telegram. Import them in n8n under **Workflows > Import from file**.
 
 ## What each workflow does
 
 **partgen-chat-page.json: "partgen chat page (lab)"**
 
 - `GET /webhook/partgen` serves a small chat web page. It sets a session cookie (`partgen_sid`) and loads earlier messages for that session from Postgres, so a chat continues after the browser is closed. `?new=1` starts a new chat. `?new=1&refine=<job id>` (the **Refine in chat** link on Past jobs) starts a new chat that opens with a message naming that job, so the agent loads it and changes only what you ask for.
-- `POST /webhook/partgen/api` takes the message and any attached photos or PDFs. It runs an AI Agent (Anthropic Claude) with Postgres chat memory (table `partgen_chat_histories`) and these tools:
+- `POST /webhook/partgen/api` takes the message and any attached photos or PDFs. Each file is first stored by
+  the partgen service (`POST /uploads`: photos turned upright from their EXIF rotation and shrunk to 1568 px,
+  PDFs checked), and the "partgen view upload" workflow writes a note about it, one file at a time: for a photo, what it shows and which edge
+  each part is on; for a PDF, the printed dimensions with their page numbers. The note goes into the message
+  text as an `[Attached photo 1: name · id ph-... ]` or `[Attached PDF 1: name · id pd-... ]` block. Claude
+  only sees a file on the turn it is sent, and chat memory keeps text only, so this note is how later turns
+  still know what the file showed. A file that can't be read is reported to the user instead.
+  Before each turn, **Repair memory** rewrites any stored reply of this chat that carries a thinking block
+  (Claude Sonnet 5.5 can't have thinking turned off, and n8n's Postgres memory stores such a reply in a form
+  Anthropic rejects on the next turn, which would break the rest of the chat). Then it runs an AI Agent (Anthropic Claude) with Postgres chat memory (table `partgen_chat_histories`) and these tools:
   - `get_schema`: reads the part spec schema from the partgen service
   - `build_part`: builds a part from a spec
   - `check_preview`: calls the "partgen check preview" workflow
   - `slice_part`: calls the "partgen job action" workflow with `action = slice`
   - `queue_print`: calls the "partgen job action" workflow with `action = queue`, which uploads every sliced part of the job to OctoPrint without starting them
   - `get_job`: reads a past job's spec from the partgen service (`GET /jobs/<job>/spec`), to refine it; the change is built as a new job with `refined_from` set
+  - `view_upload`: calls the "partgen view upload" workflow to look at a stored photo or PDF again on a later turn (read-only)
   - `printer_status` and `print_job`: read OctoPrint's printer state and current job with a read-only key, to answer "how is the print going?"
 
   The agent never starts a print. You check the bed and start the print yourself in OctoPrint.
@@ -25,6 +35,10 @@ An Execute Workflow Trigger with the inputs `job`, `action` and `part`. It calls
 **partgen-check-preview.json: "partgen check preview"**
 
 An Execute Workflow Trigger with the inputs `preview_png_url` and `request`. It downloads the preview PNG of a build. Claude vision then compares the image with the user's request and returns a `verdict` that starts with MATCH or MISMATCH, followed by a list of problems.
+
+**partgen-view-upload.json: "partgen view upload"**
+
+An Execute Workflow Trigger with the inputs `file_id`, `question` and `session`. It downloads a file from the partgen service (`GET /uploads/<id>?session=...`; a chat can only read its own files) and asks Claude the question about it, as a document for PDFs and as an image for photos. It returns `answer`. The chat page also uses it to write each uploaded file's note.
 
 **send-message.json: "send message"** (optional, for print alerts)
 
@@ -43,7 +57,7 @@ OctoPrint posts `event=<name>` to `POST /webhook/octoprint-events` when a print 
 
 Create these in n8n before you import. After import, select them in each node that uses them.
 
-- **Anthropic API** (`anthropicApi`), named "Anthropic". Used by the chat model and the vision check.
+- **Anthropic API** (`anthropicApi`), named "Anthropic". Used by the chat model, the vision check, the notes on uploaded files and "partgen view upload".
 - **HTTP Header Auth** (`httpHeaderAuth`), named "partgen". Set the header name to `Authorization` and the value to `Bearer <PARTGEN_TOKEN>`. Used by every call to the partgen service.
 - **Postgres** (`postgres`), named "partgen chat memory". Used for the chat memory and to load the history. The memory node creates the table the first time it runs.
 
@@ -55,9 +69,9 @@ For the print alerts, also:
 
 ## Import steps
 
-1. Import `partgen-job-action.json` and `partgen-check-preview.json` first. Set their credentials and publish (activate) both.
+1. Import `partgen-job-action.json`, `partgen-check-preview.json` and `partgen-view-upload.json` first. Replace `partgen.example.lan` in their HTTP nodes, set their credentials and publish (activate) all three.
 2. Import `partgen-chat-page.json`.
-3. In the tool nodes `check_preview`, `slice_part` and `queue_print`, select the helper workflows again from the list: "partgen check preview" for `check_preview`, and "partgen job action" for the other two. The exported workflow IDs belong to the original instance and will not match yours. The cached names show which file each node expects.
+3. In the tool nodes `check_preview`, `slice_part`, `queue_print` and `view_upload`, select the helper workflows again from the list: "partgen check preview" for `check_preview`, "partgen view upload" for `view_upload`, and "partgen job action" for the other two. The exported workflow IDs belong to the original instance and will not match yours. The cached names show which file each node expects.
 4. Replace `partgen.example.lan` (the partgen service, port 8000) and `n8n.example.lan` (your n8n host, used in the "Session cookie" node for the redirect after a new chat) with your own hosts. `octoprint.example.lan` appears in the page header, the agent's system message and the `printer_status` and `print_job` tools; change it to your OctoPrint address. In the page header, replace `YOUR_JOBS_INDEX_KEY` in the Past jobs link with the key from the partgen service: `GET /jobs-index-link` (with the bearer token) returns the whole link.
 5. Set the credentials in every node that needs one, then publish the chat page.
 6. Open `http://<your-n8n-host>/webhook/partgen`.
