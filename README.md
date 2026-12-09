@@ -16,6 +16,16 @@ description, photos, datasheets
    PrusaSlicer --> G-code --> OctoPrint (queued; you start the print yourself)
 ```
 
+![The 3D viewer: exploded view of an ESP32 DevKit box, with the check results and print settings](docs/screenshots/viewer-exploded.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Chat page](docs/screenshots/chat.png) | **The chat page** (n8n + Claude). Here it answers "How is the print going?" from OctoPrint's status, read with a read-only key. The same page takes descriptions, photos and datasheets, and builds, slices and queues parts. |
+| ![Section cut](docs/screenshots/viewer-section.png) | **Section cut** in the 3D viewer. The red edges show the wall and lid thickness, so you can check fits before printing. |
+| ![4-view preview](docs/screenshots/preview-4view.png) | **The preview image** that every build renders. Claude vision compares it with your request and answers MATCH or MISMATCH. |
+
 ## Why it's built this way
 
 Language models are good at understanding "a box for an ESP32 DevKit with a USB-C hole on the front and a
@@ -95,6 +105,7 @@ section, a module that builds the geometry, and checks for it.
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, and two helpers. See [n8n/README.md](n8n/README.md). |
 | `examples/` | An ESP32 DevKit box spec. |
+| `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)
 
