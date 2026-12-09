@@ -46,10 +46,32 @@ def design_checks(d):
     if pcb:
         ox, oy = pcb["offset"]
         x1, y1 = ox + pcb["x"], oy + pcb["y"]
-        if ox < d["clr"] or oy < d["clr"] or x1 > ix - d["clr"] or y1 > iy - d["clr"]:
-            errs.append(f"PCB footprint ({ox:.1f},{oy:.1f})-({x1:.1f},{y1:.1f}) doesn't fit the {ix}x{iy} cavity with clearance")
-        if hits_boss(ox, oy, x1, y1):
+        ovl, ovr = pcb.get("overhang", [0, 0])
+        if ox - ovl < d["clr"] or oy < d["clr"] or x1 + ovr > ix - d["clr"] or y1 > iy - d["clr"]:
+            errs.append(f"PCB footprint ({ox - ovl:.1f},{oy:.1f})-({x1 + ovr:.1f},{y1:.1f}), with its overhanging parts, "
+                        f"doesn't fit the {ix}x{iy} cavity with clearance")
+        if hits_boss(ox - ovl, oy, x1 + ovr, y1):
             errs.append("PCB overlaps a corner screw boss - widen the box or move the PCB")
+        h = d.get("hdr")
+        if h:
+            if pcb["holes"]:
+                warns.append("The board is held by its headers; its mounting holes are ignored")
+            if pcb["standoff_height"] < h["min_standoff"] - 1e-6:
+                errs.append(f"Board too low for its header pins: they would stick out of the bottom. "
+                            f"standoff_height must be at least {h['min_standoff']:.1f} mm")
+            if h["engage"] < 3:
+                warns.append(f"Jumpers only reach {h['engage']:.1f} mm onto the pins: they may not grip")
+            for v in h["rows_v"]:
+                if v - 1.5 < 0 or v + 1.5 > iy:
+                    errs.append("A pin row is off the board area or against a wall: check rows_center and row_spacing")
+            if h["u0"] < ox or h["u1"] > x1:
+                errs.append("The pin rows run past the board's ends: check pins, pitch and first_pin")
+            if d["din"]:
+                errs.append("The DIN clip would cover the jumper slots under a header-mounted board; "
+                            "use one or the other")
+            if not d["lid_ribs"]:
+                warns.append("No room for the lid keeper ribs above the pins: the board can lift off its pins; "
+                             "make the box taller")
         for hx, hy in pcb["holes"]:
             if not (0 < hx < pcb["x"] and 0 < hy < pcb["y"]):
                 errs.append(f"PCB hole ({hx},{hy}) is outside the board outline")

@@ -5,7 +5,7 @@ The lid either sits on top of the walls (style on_top) or drops in between them,
 
 Origin: center of the base, bottom face at z=0. Base prints opening-up, lid prints flat -- no supports.
 """
-from build123d import (Align, Box, Cylinder, Cone, Part, Plane, Pos, Rot, RectangleRounded, extrude, loft)
+from build123d import (Align, Box, Cylinder, Cone, Part, Plane, Pos, Rot, Rectangle, RectangleRounded, extrude, loft)
 
 C, MIN, MAX = Align.CENTER, Align.MIN, Align.MAX
 
@@ -60,11 +60,89 @@ def resolve(spec: dict) -> dict:
     # DIN clip screws through the floor, world XY (box center = 0,0); cavity coords for the checks
     d["din_holes"] = din.plate_holes() if d["din"] else []
     d["din_screw"] = SCREWS[din.SCREW]
+    d["hdr"] = None
     if d["pcb"]:
         pcb = d["pcb"]
-        pcb.setdefault("thickness", 1.6); pcb.setdefault("standoff_height", 5)
-        pcb.setdefault("component_height", 10); pcb.setdefault("hole_screw", "M2.5")
+        pcb.setdefault("thickness", 1.6); pcb.setdefault("component_height", 10)
+        pcb.setdefault("hole_screw", "M2.5"); pcb.setdefault("overhang", [0, 0])
+        if pcb.get("headers"):
+            d["hdr"] = _resolve_headers(d, pcb)
+        pcb.setdefault("standoff_height", 5)
+    # The lid carries keeper ribs over the pin rows: it then prints inside-face-up (outside face on the bed)
+    d["lid_ribs"] = _lid_ribs(d) if d["hdr"] else []
     return d
+
+
+HDR_SLOT = 1.2         # narrow slot the pins drop through (0.64 mm pins): locates the board
+HDR_JUMPER = 3.0       # wide slot under it for Dupont housings (2.54 mm square): 3.0 mm wide
+HDR_LIP = 0.6          # narrow part of the slot under the spacer
+HDR_TIP_COVER = 0.4    # pin tips stay this far inside the bottom face
+KEEPER_GAP = 0.4       # lid rib to pin tips
+KEEPER_W = 2.0
+
+
+def _resolve_headers(d, pcb):
+    """Board held by its pins-down headers: pad, slots and keeper geometry (cavity coords, mm)."""
+    h = dict(pcb["headers"])
+    h.setdefault("row_spacing", 25.4); h.setdefault("pitch", 2.54); h.setdefault("spacer_height", 2.5)
+    h.setdefault("pin_below", 6.0); h.setdefault("pin_above", 1.1)
+    n, pitch = h["pins"], h["pitch"]
+    h.setdefault("first_pin", (pcb["x"] - (n - 1) * pitch) / 2)
+    h.setdefault("rows_center", pcb["y"] / 2)
+    ox, oy = pcb["offset"]
+    h["rows_v"] = [oy + h["rows_center"] - h["row_spacing"] / 2, oy + h["rows_center"] + h["row_spacing"] / 2]
+    h["u0"], h["u1"] = ox + h["first_pin"], ox + h["first_pin"] + (n - 1) * pitch      # first / last pin
+    # Lowest board that keeps the pin tips HDR_TIP_COVER inside the bottom face
+    h["min_standoff"] = round(h["pin_below"] + HDR_TIP_COVER + h["spacer_height"] - d["floor"], 2)
+    if "standoff_height" not in pcb:
+        pcb["standoff_height"] = max(h["min_standoff"], 2)
+    h["pad_top"] = d["floor"] + pcb["standoff_height"] - h["spacer_height"]           # world z
+    h["tip_z"] = h["pad_top"] - h["pin_below"]
+    h["board_top"] = d["floor"] + pcb["standoff_height"] + pcb["thickness"]
+    taper = 1.2 * (HDR_JUMPER - HDR_SLOT) / 2                                        # a bit steeper than 45 deg
+    h["jumper_top"] = h["pad_top"] - HDR_LIP - taper
+    h["engage"] = round(h["jumper_top"] - h["tip_z"], 2)                             # pin length a jumper gets
+    h["jumper_len"] = round(n * pitch + 0.12, 2)      # one housing per pin, side by side (22 pins: 56.0 mm)
+    return h
+
+
+def _lid_ribs(d):
+    h = d["hdr"]
+    bottom = h["board_top"] + h["pin_above"] + KEEPER_GAP
+    if bottom >= d["lid_seat"] - 0.4:
+        return []
+    return [{"u0": h["u0"] - 1, "u1": h["u1"] + 1, "v": v, "z0": bottom} for v in h["rows_v"]]
+
+
+def _header_cradle(d) -> Part:
+    """Pad on the floor under the board, with the two pin slots through it and the floor."""
+    pcb, h = d["pcb"], d["hdr"]
+    ox, oy = pcb["offset"]
+    m = 1.0
+    u0, u1 = max(ox - m, 0.3), min(ox + pcb["x"] + m, d["ix"] - 0.3)
+    v0, v1 = max(oy - m, 0.3), min(oy + pcb["y"] + m, d["iy"] - 0.3)
+    (x0, y0), (x1, y1) = cav(d, u0, v0), cav(d, u1, v1)
+    pad_h = h["pad_top"] - d["floor"] + 0.01
+    pad = Pos((x0 + x1) / 2, (y0 + y1) / 2, d["floor"] - 0.01) * Box(x1 - x0, y1 - y0, pad_h, align=(C, C, MIN))
+    return pad
+
+
+def _header_slots(d) -> Part:
+    h = d["hdr"]
+    xm = (cav(d, h["u0"], 0)[0] + cav(d, h["u1"], 0)[0]) / 2
+    run = h["u1"] - h["u0"]
+    taper = h["pad_top"] - HDR_LIP - h["jumper_top"]
+    tools = None
+    for v in h["rows_v"]:
+        y = cav(d, 0, v)[1]
+        narrow = Pos(xm, y, h["jumper_top"]) * Box(run + HDR_SLOT, HDR_SLOT, h["pad_top"] - h["jumper_top"] + 0.5,
+                                                    align=(C, C, MIN))
+        wide = Pos(xm, y, -0.5) * Box(h["jumper_len"], HDR_JUMPER, h["jumper_top"] + 0.5, align=(C, C, MIN))
+        lo = Plane.XY.offset(h["jumper_top"] - 0.01) * Rectangle(h["jumper_len"], HDR_JUMPER)
+        hi = Plane.XY.offset(h["jumper_top"] + taper) * Rectangle(run + HDR_SLOT, HDR_SLOT)
+        t = narrow + wide + Pos(xm, y, 0) * loft([lo, hi])
+        tools = t if tools is None else tools + t
+    return tools
 
 
 def cav(d, u, v):
@@ -127,9 +205,12 @@ def build_base(d) -> Part:
         depth = min(PILOT_DEPTH, boss_h)
         base -= Pos(x, y, d["lid_seat"]) * Cylinder(d["lid_screw"]["pilot"] / 2, depth, align=(C, C, MAX))
 
-    # PCB standoffs
+    # Board held by its headers: pad + slots; otherwise PCB standoffs
     pcb = d["pcb"]
-    if pcb:
+    if d["hdr"]:
+        base += _header_cradle(d)
+        base -= _header_slots(d)
+    elif pcb:
         s = SCREWS[pcb["hole_screw"]]
         so_r = s["pilot"] / 2 + 1.6
         ox, oy = pcb["offset"]
@@ -167,6 +248,15 @@ def build_lid(d) -> Part:
     for c in d["cutouts"]:
         if c["face"] == "lid":
             lid -= _cutout_tool(d, c)
+    if d["lid_ribs"]:
+        # keeper ribs hang from the lid's inside face (z=0) down to just above the pin tips
+        for r in d["lid_ribs"]:
+            (x0, y), (x1, _) = cav(d, r["u0"], r["v"]), cav(d, r["u1"], r["v"])
+            depth = d["lid_seat"] - r["z0"]
+            lid += Pos((x0 + x1) / 2, y, 0.01) * Box(x1 - x0, KEEPER_W, depth + 0.01, align=(C, C, MAX))
+        # print it outside face down so the ribs stand up: flip about X and lift onto the bed
+        depth = max(d["lid_seat"] - r["z0"] for r in d["lid_ribs"])
+        lid = Pos(0, 0, d["lid_t"]) * Rot(180, 0, 0) * lid
     return lid
 
 
@@ -192,5 +282,7 @@ def views(d):
 def assembly(d):
     """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
     return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
-            "lid": {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]},
+            "lid": ({"assembled": [0, 0, d["lid_seat"] + d["lid_t"]], "exploded": [0, 0, d["oz"] + 30 + d["lid_t"]],
+                     "rot": [180, 0, 0]} if d["lid_ribs"] else
+                    {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]}),
             **({"din_clip": {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}} if d["din"] else {})}

@@ -106,6 +106,10 @@ partgen makes two part families so far:
   resting on shortened corner posts and a ledge round the inside (its 45° underside prints without support).
   With `mount.type: "din"` the box gets two countersunk M3 holes in the floor and the DIN-rail clip as a
   third part.
+  Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the header
+  spacers rest on a pad on the floor, the pins drop through two narrow slots that locate the board, and the
+  slots widen underneath so Dupont jumpers push up onto the pins from under the box. The pin tips stay
+  inside the case, and ribs under the lid stop just above them so the board can't lift.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
   module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
   countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part
@@ -133,7 +137,7 @@ views, registered in `families.py`.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | An ESP32 DevKit box (lid on top, flush, and on a DIN clip), and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | An ESP32 DevKit box (lid on top, flush, and on a DIN clip), a dual USB-C ESP32-S3 box held by its headers, and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)

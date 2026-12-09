@@ -211,6 +211,9 @@ def design_checks(d):
             if _overlap((u - w / 2, v - h / 2, u + w / 2, v + h / 2), (cx0, cy0, cx1, cy1)):
                 errs.append(f"Cutout '{c.get('label', 'cutout')}' is under the DIN clip")
 
+    for b in d["boards"]:
+        if b.get("headers"):
+            errs.append(f"{b['label']}: header-mounted boards are only supported in enclosures for now")
     if t < 2.5 and max(X, Y) > 120:
         warns.append(f"A {t} mm plate this long may bend or warp; 3 mm or more is safer")
     return errs, warns

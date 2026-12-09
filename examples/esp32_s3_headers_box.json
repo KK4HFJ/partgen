@@ -1,0 +1,47 @@
+{
+  "name": "esp32_s3_dual_usb_box",
+  "family": "enclosure",
+  "intent": "Box for a dual USB-C ESP32-S3 board (56.5 x 28 mm, no mounting holes) held by its pins-down headers; jumpers plug in from under the box.",
+  "params": {
+    "inner": {
+      "x": 84,
+      "y": 42,
+      "z": 17
+    },
+    "wall": 2.0,
+    "floor": 2.0,
+    "corner_radius": 3,
+    "lid": {
+      "thickness": 2.0,
+      "screw": "M3",
+      "countersink": true
+    },
+    "pcb": {
+      "x": 56.5,
+      "y": 28,
+      "thickness": 1.6,
+      "offset": [
+        13,
+        7
+      ],
+      "holes": [],
+      "component_height": 3.4,
+      "overhang": [
+        1.5,
+        6
+      ],
+      "headers": {
+        "pins": 22,
+        "row_spacing": 25.4,
+        "spacer_height": 2.6,
+        "pin_below": 6.0,
+        "pin_above": 1.0
+      }
+    },
+    "cutouts": []
+  },
+  "print": {
+    "material": "PLA",
+    "strength": "normal"
+  }
+}
