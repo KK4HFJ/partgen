@@ -173,6 +173,21 @@
             "countersink": {
               "type": "boolean",
               "default": false
+            },
+            "style": {
+              "enum": [
+                "on_top",
+                "flush"
+              ],
+              "default": "on_top",
+              "description": "on_top: the lid is the box's full outside size and sits on top of the walls. flush: the lid drops in between the walls so its top is level with the wall tops; the corner screw posts are shortened by the lid thickness and the lid is cut to the inside size minus 'clearance'."
+            },
+            "ledge": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 1.5,
+              "description": "flush lids only: width of the ledge around the inside of the walls that the lid rests on, besides the four corner posts (0 = posts only). It has a 45-degree underside so it prints without support. Use 0 only for small lids (about 60 mm or less on the long side)."
             }
           }
         },

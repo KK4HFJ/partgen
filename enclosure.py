@@ -1,8 +1,11 @@
 """Parametric two-part enclosure: base with corner screw bosses + PCB standoffs, flat screw-down lid.
 
+The lid either sits on top of the walls (style on_top) or drops in between them, flush with the wall tops
+(style flush): then the bosses stop one lid thickness down and an optional ledge runs round the inside.
+
 Origin: center of the base, bottom face at z=0. Base prints opening-up, lid prints flat -- no supports.
 """
-from build123d import (Align, Box, Cylinder, Cone, Part, Pos, Rot, RectangleRounded, extrude)
+from build123d import (Align, Box, Cylinder, Cone, Part, Plane, Pos, Rot, RectangleRounded, extrude, loft)
 
 C, MIN, MAX = Align.CENTER, Align.MIN, Align.MAX
 
@@ -27,11 +30,16 @@ def resolve(spec: dict) -> dict:
         "lid_t": p.get("lid", {}).get("thickness", 2.0),
         "lid_screw": SCREWS[p.get("lid", {}).get("screw", "M3")],
         "csk": p.get("lid", {}).get("countersink", False),
+        "flush": p.get("lid", {}).get("style", "on_top") == "flush",
         "pcb": p.get("pcb"), "cutouts": p.get("cutouts", []),
     }
     d["ox"], d["oy"] = d["ix"] + 2 * d["wall"], d["iy"] + 2 * d["wall"]
     d["oz"] = d["floor"] + d["iz"]
     d["ri"] = max(d["r"] - d["wall"], 0.5)
+    # Flush lid: it sits lid_t below the wall tops, on the bosses and the ledge
+    d["ledge"] = p.get("lid", {}).get("ledge", 1.5) if d["flush"] else 0
+    d["lid_seat"] = d["oz"] - d["lid_t"] if d["flush"] else d["oz"]   # z of the lid's underside
+    d["usable_z"] = d["lid_seat"] - d["floor"]                        # floor to lid underside
     d["boss_r"] = d["lid_screw"]["pilot"] / 2 + BOSS_WALL
     # Boss centers sink BOSS_SINK into both inner walls of each corner. Exactly tangent
     # cylinders give the mesher edges shared by >2 triangles -> non-manifold STL.
@@ -75,18 +83,30 @@ def _cutout_tool(d, c):
     return Pos(x, y, z) * tool
 
 
+def _ledge(d) -> Part:
+    """Ring round the inside of the walls, top at the lid seat, 45-degree underside (prints without support)."""
+    L, top = d["ledge"], d["lid_seat"]
+    H = 1.2 * (L + 0.2)          # rise > run, so the underside is a bit steeper than 45 degrees
+    outer = Pos(0, 0, top - H) * extrude(RectangleRounded(d["ix"] + 0.2, d["iy"] + 0.2, d["ri"] + 0.1), H)
+    lo = Plane.XY.offset(top - H - 0.01) * RectangleRounded(d["ix"] + 0.4, d["iy"] + 0.4, d["ri"] + 0.2)
+    hi = Plane.XY.offset(top + 0.01) * RectangleRounded(d["ix"] - 2 * L, d["iy"] - 2 * L, max(d["ri"] - L, 0.5))
+    return outer - loft([lo, hi])
+
+
 def build_base(d) -> Part:
     shell = extrude(RectangleRounded(d["ox"], d["oy"], d["r"]), d["oz"])
     cavity = Pos(0, 0, d["floor"]) * extrude(RectangleRounded(d["ix"], d["iy"], d["ri"]), d["iz"] + 1)
     base = shell - cavity
 
-    # Corner bosses (full height) with pilot holes for the lid screws
-    boss_h = d["iz"]
+    # Corner bosses up to the lid's underside, with pilot holes for the lid screws
+    boss_h = d["usable_z"]
     for x, y in d["bosses"]:
         base += Pos(x, y, d["floor"]) * Cylinder(d["boss_r"], boss_h, align=(C, C, MIN))
+    if d["ledge"] > 0:
+        base += _ledge(d)
     for x, y in d["bosses"]:
         depth = min(PILOT_DEPTH, boss_h)
-        base -= Pos(x, y, d["oz"]) * Cylinder(d["lid_screw"]["pilot"] / 2, depth, align=(C, C, MAX))
+        base -= Pos(x, y, d["lid_seat"]) * Cylinder(d["lid_screw"]["pilot"] / 2, depth, align=(C, C, MAX))
 
     # PCB standoffs
     pcb = d["pcb"]
@@ -107,7 +127,11 @@ def build_base(d) -> Part:
 
 
 def build_lid(d) -> Part:
-    lid = extrude(RectangleRounded(d["ox"], d["oy"], d["r"]), d["lid_t"])
+    if d["flush"]:   # drops in between the walls, with the clearance all round
+        lid = extrude(RectangleRounded(d["ix"] - 2 * d["clr"], d["iy"] - 2 * d["clr"], max(d["ri"] - d["clr"], 0.5)),
+                      d["lid_t"])
+    else:
+        lid = extrude(RectangleRounded(d["ox"], d["oy"], d["r"]), d["lid_t"])
     s = d["lid_screw"]
     for x, y in d["bosses"]:
         lid -= Pos(x, y, 0) * Cylinder(s["clear"] / 2, d["lid_t"], align=(C, C, MIN))
@@ -132,4 +156,4 @@ VIEWS = [("Base - iso", 30, -60, "base"), ("Base - from left", 15, 180, "base"),
 def assembly(d):
     """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
     return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
-            "lid": {"assembled": [0, 0, d["oz"]], "exploded": [0, 0, d["oz"] + 30]}}
+            "lid": {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]}}

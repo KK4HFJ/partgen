@@ -91,7 +91,8 @@ so you can see what was made and why, and rebuild it later from the same spec.
 partgen makes two part families so far:
 
 - **enclosure**: a rectangular box with a screw-down lid, a PCB on standoffs and openings for connectors,
-  buttons, LEDs and vents.
+  buttons, LEDs and vents. The lid either sits on top of the walls or drops in **flush** with the wall tops,
+  resting on shortened corner posts and a ledge round the inside (its 45° underside prints without support).
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
   module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
   countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part
@@ -119,7 +120,7 @@ views, registered in `families.py`.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, and two helpers. See [n8n/README.md](n8n/README.md). |
-| `examples/` | An ESP32 DevKit box, and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | An ESP32 DevKit box (lid on top, and flush), and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)

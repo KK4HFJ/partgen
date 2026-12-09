@@ -48,10 +48,16 @@ def design_checks(d):
             if not (0 < hx < pcb["x"] and 0 < hy < pcb["y"]):
                 errs.append(f"PCB hole ({hx},{hy}) is outside the board outline")
         top = pcb["standoff_height"] + pcb["thickness"] + pcb["component_height"]
-        if top > iz:
-            errs.append(f"Tallest component reaches {top:.1f} mm, cavity is only {iz} mm deep")
-        elif iz - top < 2:
-            warns.append(f"Only {iz - top:.1f} mm between tallest component and lid")
+        uz = d["usable_z"]
+        under = "the flush lid's underside" if d["flush"] else "the lid"
+        if top > uz:
+            errs.append(f"Tallest component reaches {top:.1f} mm, {under} is only {uz:.1f} mm above the floor")
+        elif uz - top < 2:
+            warns.append(f"Only {uz - top:.1f} mm between tallest component and {under}")
+        L = d["ledge"]
+        if L and top > uz - 1.2 * (L + 0.2) and (ox < L + 0.5 or oy < L + 0.5 or x1 > ix - L - 0.5 or y1 > iy - L - 0.5):
+            warns.append(f"The board's edge is under the lid ledge ({L} mm wide, {1.2 * (L + 0.2):.1f} mm deep): "
+                         "check no tall part near the board edge hits it")
 
     for c in d["cutouts"]:
         lab = c.get("label", c["face"])
@@ -64,6 +70,12 @@ def design_checks(d):
             span_v = iz
         if u - w / 2 < 1 or u + w / 2 > span_u - 1 or v - h / 2 < 0 or v + h / 2 > span_v:
             errs.append(f"Cutout '{lab}' runs off its face")
+        elif c["face"] != "lid" and d["flush"] and v + h / 2 > d["usable_z"] - (1.2 * (d["ledge"] + 0.2) if d["ledge"] else 0):
+            errs.append(f"Cutout '{lab}' reaches up into the flush lid or its ledge: keep its top below "
+                        f"{d['usable_z'] - (1.2 * (d['ledge'] + 0.2) if d['ledge'] else 0):.1f} mm")
+        elif c["face"] == "lid" and d["flush"] and (u - w / 2 < d["clr"] + 1 or u + w / 2 > ix - d["clr"] - 1
+                                                    or v - h / 2 < d["clr"] + 1 or v + h / 2 > iy - d["clr"] - 1):
+            errs.append(f"Cutout '{lab}' runs off the edge of the flush lid")
         # side cutouts that land within a boss's footprint along the wall
         if c["face"] != "lid" and (u - w / 2 < 2 * br or u + w / 2 > span_u - 2 * br):
             warns.append(f"Cutout '{lab}' is next to a corner boss - check it doesn't cut into it")
@@ -72,6 +84,13 @@ def design_checks(d):
             if w > 15:
                 warns.append(f"Cutout '{lab}' is {w} mm wide - top edge is a long bridge, may sag")
 
+    if d["csk"] and d["lid_t"] < (d["lid_screw"]["head"] - d["lid_screw"]["clear"]) / 2 + 0.6:
+        warns.append("Lid is thin for a countersunk screw head: make it thicker or use a smaller screw")
+    if d["flush"]:
+        if not d["ledge"] and max(ix, iy) > 60:
+            warns.append(f"Flush lid {max(ix, iy):.0f} mm long rests only on the corner posts and may flex: add a ledge")
+        warns.append("Flush lid has no edge to grip: take out the screws and lift it with a screw in one hole or a "
+                     "thin blade in the gap")
     if d["wall"] < 1.6:
         warns.append("Wall under 1.6 mm = fewer than 4 perimeters at 0.4 mm nozzle; weak")
     return errs, warns
