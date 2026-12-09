@@ -62,6 +62,13 @@ def design_checks(d):
             for v in h["rows_v"]:
                 if v - 1.5 < 0 or v + 1.5 > iy:
                     errs.append("A pin row is off the board area or against a wall: check rows_center and row_spacing")
+            if "first_pin" not in pcb["headers"]:
+                warns.append("first_pin not given, so the pin rows are assumed centred along the board. Many boards "
+                             "(the ESP32 DevKit among them) have them off-centre, and then the end pins sit past the "
+                             "jumper slots. Measure the first pin's centre from the board's -X edge and set first_pin")
+            if h["jumper_len"] < h["pins"] * h["pitch"]:
+                errs.append(f"slot_length {h['jumper_len']} mm is shorter than the row of jumper housings "
+                            f"({h['pins'] * h['pitch']:.1f} mm): the end pins can't be reached")
             if h["u0"] < ox or h["u1"] > x1:
                 errs.append("The pin rows run past the board's ends: check pins, pitch and first_pin")
             if d["din"]:
@@ -70,14 +77,29 @@ def design_checks(d):
             if not h["screwed"] and not d["lid_ribs"]:
                 warns.append("No room for the lid keeper ribs above the pins: the board can lift off its pins; "
                              "make the box taller")
-        if h and h["screwed"]:   # standoffs must not reach into the jumper slots
+        if h and h["pegs"]:      # pegs must stand clear of the jumper housings; their posts are trimmed to fit
+            from enclosure import peg_d, slot_keepout, PEG_POST_R
+            pr = peg_d(pcb) / 2
+            for hx, hy in pcb["holes"]:
+                x, y = ox + hx, oy + hy
+                for u0, u1, v0, v1 in slot_keepout(d):
+                    if u0 - pr < x < u1 + pr and v0 - pr < y < v1 + pr:
+                        errs.append(f"The peg at PCB hole ({hx},{hy}) would stand in a jumper slot")
+                    elif u0 - PEG_POST_R < x < u1 + PEG_POST_R and v0 - PEG_POST_R < y < v1 + PEG_POST_R:
+                        gap = max(u0 - x, x - u1, v0 - y, y - v1)
+                        if gap + PEG_POST_R < 2 * pr + 1.6:
+                            warns.append(f"The post under the peg at PCB hole ({hx},{hy}) is trimmed to "
+                                         f"{gap + PEG_POST_R:.1f} mm wide beside a jumper slot: check it in the viewer")
+        elif h and h["screwed"]:   # standoffs must not reach into the jumper slots
             so_r = SCREWS[pcb["hole_screw"]]["pilot"] / 2 + 1.6
             xa, xb = (h["u0"] + h["u1"]) / 2 - h["jumper_len"] / 2, (h["u0"] + h["u1"]) / 2 + h["jumper_len"] / 2
             for hx, hy in pcb["holes"]:
                 x, y = ox + hx, oy + hy
                 for v in h["rows_v"]:
                     if xa - so_r - 0.8 < x < xb + so_r + 0.8 and abs(y - v) < so_r + 1.5 + 0.8:
-                        errs.append(f"Standoff at PCB hole ({hx},{hy}) runs into a jumper slot")
+                        errs.append(f"Standoff at PCB hole ({hx},{hy}) runs into a jumper slot. A screw "
+                                    f"standoff needs plastic round its pilot hole; set headers.hold to \"pegs\" "
+                                    f"(the board drops onto thin pegs through its holes and the lid holds it down)")
         for hx, hy in pcb["holes"]:
             if not (0 < hx < pcb["x"] and 0 < hy < pcb["y"]):
                 errs.append(f"PCB hole ({hx},{hy}) is outside the board outline")
@@ -88,6 +110,21 @@ def design_checks(d):
             errs.append(f"Tallest component reaches {top:.1f} mm, {under} is only {uz:.1f} mm above the floor")
         elif uz - top < 2:
             warns.append(f"Only {uz - top:.1f} mm between tallest component and {under}")
+        band = d.get("lip_band", 0)
+        edge_top = pcb["standoff_height"] + pcb["thickness"] + pcb.get("edge_height", pcb["component_height"])
+        if d["plug"] and (ox < band or oy < band or x1 > ix - band or y1 > iy - band) and edge_top > uz - d["lip_depth"]:
+            errs.append(f"The lid's lip ({d['lip_depth']} mm deep, {band:.1f} mm in from the walls) would land on "
+                        f"the board's edge or a part on it: make the box at least "
+                        f"{edge_top + d['lip_depth'] - uz:.1f} mm taller (or give pcb.edge_height, if the parts "
+                        f"near the board's edges are lower than component_height)")
+        # a square board corner must clear the cavity's rounded inside corner
+        ri = d["ri"]
+        for cx, cy in ((ox, oy), (x1, oy), (ox, y1), (x1, y1)):
+            ex, ey = min(cx, ix - cx), min(cy, iy - cy)
+            if ex < ri and ey < ri and ((ri - ex) ** 2 + (ri - ey) ** 2) ** 0.5 > ri - 0.05:
+                errs.append(f"A board corner hits the box's rounded inside corner ({ri:.1f} mm radius): make "
+                            f"corner_radius at most wall + {max(min(ex, ey) * 3.4, 0.3):.1f} mm, or give the board more room")
+                break
         L = d["ledge"]
         if L and top > uz - 1.2 * (L + 0.2) and (ox < L + 0.5 or oy < L + 0.5 or x1 > ix - L - 0.5 or y1 > iy - L - 0.5):
             warns.append(f"The board's edge is under the lid ledge ({L} mm wide, {1.2 * (L + 0.2):.1f} mm deep): "
@@ -95,7 +132,58 @@ def design_checks(d):
 
     for c in d["cutouts"]:
         lab = c.get("label", c["face"])
-        w, h = c["size"] if c["shape"] == "rect" else (c["diameter"],) * 2
+        from enclosure import cutout_wh
+        w, h = cutout_wh(c)
+        if c["shape"] == "radio_tower":
+            import icons
+            if c["face"] != "lid":
+                errs.append(f"Cutout '{lab}': the radio tower vent is for the lid only")
+            if icons.min_web(c["width"]) < 1.0:
+                errs.append(f"Cutout '{lab}': at {c['width']} mm wide the plastic between the tower's dot and its "
+                            f"inner waves is only {icons.min_web(c['width']):.1f} mm; make it at least "
+                            f"{c['width'] / icons.min_web(c['width']):.0f} mm wide")
+        if c["shape"] == "button":
+            from enclosure import btn_box, _btn_nub, BTN_GAP
+            u0, u1, v0, v1 = btn_box(c)
+            if c["face"] != "lid":
+                errs.append(f"Cutout '{lab}': a button press is for the lid only")
+            elif not pcb:
+                errs.append(f"Cutout '{lab}': a button press needs the board (pcb) to know how far down the button is")
+            elif "press_height" not in c:
+                errs.append(f"Cutout '{lab}': give press_height, the button top above the board's top face (measure it)")
+            else:
+                _, length = _btn_nub(d, c)
+                if length < 0.5:
+                    errs.append(f"Cutout '{lab}': the button top is too close to the lid for a press peg")
+                elif length > 15:
+                    warns.append(f"Cutout '{lab}': the press peg is {length:.0f} mm long and may snap: a lower box "
+                                 "brings the lid closer to the button")
+                if u0 < 0.3 or u1 > ix - 0.3 or v0 < 0.3 or v1 > iy - 0.3:
+                    errs.append(f"Cutout '{lab}': the button tongue runs into the wall; point it the other way "
+                                f"(tongue) or shorten it (tongue_length)")
+                warns.append(f"Cutout '{lab}': its peg stops {BTN_GAP} mm above the button. Make sure a taller "
+                             "part (e.g. a module shield) meets the lid first if the board lifts, or the button "
+                             "will be pressed")
+            for o in d["cutouts"]:
+                if o is not c and o["face"] == "lid":
+                    from enclosure import cutout_wh
+                    ow, oh = cutout_wh(o)
+                    if o["shape"] == "button":
+                        a0, a1, b0, b1 = btn_box(o)
+                    else:
+                        a0, a1, b0, b1 = (o["center"][0] - ow / 2, o["center"][0] + ow / 2,
+                                          o["center"][1] - oh / 2, o["center"][1] + oh / 2)
+                    if a0 < u1 + 1 and u0 < a1 + 1 and b0 < v1 + 1 and v0 < b1 + 1:
+                        errs.append(f"Cutout '{lab}': its tongue runs into lid cut-out "
+                                    f"'{o.get('label', o['face'])}' (keep 1 mm apart)")
+            if d.get("hdr") and d["hdr"]["pegs"]:
+                ox_, oy_ = pcb["offset"]
+                from enclosure import TUBE_R, _btn_box_hit
+                for hx, hy in pcb["holes"]:
+                    if _btn_box_hit(c, ox_ + hx, oy_ + hy, TUBE_R + 0.5):
+                        warns.append(f"No lid tube over PCB hole ({hx},{hy}): button '{lab}' needs the room. "
+                                     "That end of the board is held by its pegs and the walls")
+            continue
         u, v = c["center"]
         if c["face"] == "lid":
             span_u, span_v = ix, iy
@@ -113,6 +201,17 @@ def design_checks(d):
         elif c["face"] == "lid" and d["flush"] and (u - w / 2 < d["clr"] + 1 or u + w / 2 > ix - d["clr"] - 1
                                                     or v - h / 2 < d["clr"] + 1 or v + h / 2 > iy - d["clr"] - 1):
             errs.append(f"Cutout '{lab}' runs off the edge of the flush lid")
+        if c["face"] == "lid":
+            band = d.get("lip_band", 0) if d["plug"] else 0
+            if band and (u - w / 2 < band + 0.8 or u + w / 2 > ix - band - 0.8
+                         or v - h / 2 < band + 0.8 or v + h / 2 > iy - band - 0.8):
+                errs.append(f"Cutout '{lab}' cuts into the lid's lip: keep it {band + 0.8:.1f} mm in from the walls")
+            from enclosure import TUBE_R
+            for t in d.get("lid_tubes", []):
+                if (u - w / 2 - TUBE_R - 0.8 < t["u"] < u + w / 2 + TUBE_R + 0.8
+                        and v - h / 2 - TUBE_R - 0.8 < t["v"] < v + h / 2 + TUBE_R + 0.8):
+                    errs.append(f"Cutout '{lab}' runs into the lid tube over a board hole")
+                    break
         # side cutouts that land within a boss's footprint along the wall
         reach = d["boss_reach"]
         if c["face"] != "lid" and (u - w / 2 < reach or u + w / 2 > span_u - reach):
@@ -124,6 +223,11 @@ def design_checks(d):
 
     if d["csk"] and d["lid_t"] < (d["lid_screw"]["head"] - d["lid_screw"]["clear"]) / 2 + 0.6:
         warns.append("Lid is thin for a countersunk screw head: make it thicker or use a smaller screw")
+    if d["plug"]:
+        warns.append(f"Plug lid: held only by friction, the lip {d['lip_fit']} mm inside the walls all round. "
+                     "If it's too tight or loose after a test print, change lid.lip_fit")
+        if any(c.get("open_top") for c in d["cutouts"] if c["face"] != "lid"):
+            warns.append("The lid's lip is cut away where an open-top notch is, so the notch stays open there")
     if d["flush"]:
         if not d["ledge"] and max(ix, iy) > 60:
             warns.append(f"Flush lid {max(ix, iy):.0f} mm long rests only on the corner posts and may flex: add a ledge")

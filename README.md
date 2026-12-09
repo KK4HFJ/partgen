@@ -8,7 +8,7 @@ writes the spec, fixes it when a check fails, and compares the rendered part wit
 It makes two kinds of part so far:
 
 - **Enclosures**: a box with the board on standoffs, openings for connectors, buttons, LEDs and vents, and a
-  screw-down lid that sits on top of the walls or flush with them. Boards with pins-down headers get slots
+  lid that screws on top of the walls or flush with them, or plugs in with a friction-fit lip. Boards with pins-down headers get slots
   in the floor so Dupont jumpers plug in from underneath, even boards with no mounting holes at all.
   Optionally the box snaps onto TS35 DIN rail with the same printed clip as the plates, screwed through the
   floor.
@@ -118,14 +118,28 @@ partgen makes two part families so far:
 - **enclosure**: a rectangular box with a screw-down lid, a PCB on standoffs and openings for connectors,
   buttons, LEDs and vents. The lid either sits on top of the walls or drops in **flush** with the wall tops,
   resting on shortened corner posts and a ledge round the inside (its 45° underside prints without support).
+  A **plug** lid (`lid.style: "plug"`) has no screws and no corner posts: a lip under it friction-fits inside
+  the four walls (`lip_depth`, `lip_fit`, `lip_wall`), and with `snap` the middle of the lip on each long side
+  becomes a springy tab whose ridge clicks into a groove inside the wall. It suits small snug boxes sized to the board
+  (`examples/esp32_devkit_snug_box.json`). A lid cut-out can also be a vent in the shape of the KK4HFJ radio
+  tower icon (`"shape": "radio_tower"`, with `width` and `rotation`), or a **button press** (`"shape": "button"`):
+  a U-shaped slot leaves a springy tongue over a button on the board, and a peg under its pad stops 0.5 mm
+  above the button (`press_height` is the button top above the board, measured). Keep a taller part (the
+  ESP32 module's shield in the snug example) 0.3 mm under the lid, so it meets the lid first if the board
+  lifts. With a plug lid, `pcb.edge_height` is the tallest part near the board's edges, which the lip passes over.
   With `mount.type: "din"` the box gets two countersunk M3 holes in the floor and the DIN-rail clip as a
   third part.
   Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the board sits
   on two pads on the floor, one near each end, and the pins hang over two 3 mm slots through the floor, so
   Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay 1 mm inside the case (`tip_cover`),
   and ribs under the lid stop just above them so the board can't lift. A board that has pins-down headers **and** mounting
-  holes (a classic ESP32 DevKit) keeps its screws: its standoffs are made tall enough for the pins, and the
-  jumper slots are added under the pin rows (`examples/esp32_devkit_headers_box.json`). Parts that stick past the
+  holes keeps its screws: its standoffs are made tall enough for the pins, and the jumper slots are added
+  under the pin rows. Where a hole sits close to the end of a pin row (a 30-pin ESP32 DevKit at its antenna
+  end) a screw standoff would block the last jumper; `headers.hold: "pegs"` drops the board onto thin pegs
+  through its holes instead, on posts trimmed clear of the slots, and tubes under the lid press on the board
+  round each hole (`examples/esp32_devkit_headers_box.json`). Measure `first_pin` (many boards don't have
+  their rows centred, and a build without it warns); `slot_length` makes the slots longer than the row of
+  jumper housings. Parts that stick past the
   board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
   a wall cut-out), so the board drops straight in from above and the lid closes them.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
@@ -145,7 +159,8 @@ views, registered in `families.py`.
 |---|---|
 | `spec_schema.json` | The contract. The agent gets this schema and must return a spec that validates against it. |
 | `families.py` | The list of part families. Each provides `build()`, `design_checks()`, preview views and how its parts fit together in the viewer. |
-| `enclosure.py` | Family `enclosure`: a base with PCB standoffs and cut-outs, and a screw-down lid. `resolve()` derives dimensions; `build_base()` / `build_lid()` make the geometry. |
+| `enclosure.py` | Family `enclosure`: a base with PCB standoffs and cut-outs, and a screw-down or plug lid. `resolve()` derives dimensions; `build_base()` / `build_lid()` make the geometry. |
+| `icons.py` | Vent shapes for lids: `radio_tower`, the KK4HFJ radio tower icon, drawn as open strokes so nothing drops out of the lid. |
 | `plate.py`, `din.py` | Family `plate`: a mounting plate with board standoffs, corner holes and an optional TS35 DIN-rail clip, plus its checks. |
 | `checks.py` | Schema validation, design rules (PCB fit, boss collisions, lid clearance, cut-outs on their faces, bridge length) and mesh checks (watertight, overhang area). |
 | `render.py`, `preview_html.py`, `preview_template.html` | The 4-view preview PNG (for the vision check) and the interactive 3D viewer (three.js: orbit, exploded view, section cut). |
@@ -157,7 +172,7 @@ views, registered in `families.py`.
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, on a DIN clip, and with jumper slots under its headers) and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid) and a relay + PIR plate with corner holes and with a DIN clip. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `docs/screenshots/` | The images in this README. |
 

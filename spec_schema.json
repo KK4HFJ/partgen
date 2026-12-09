@@ -177,10 +177,11 @@
             "style": {
               "enum": [
                 "on_top",
-                "flush"
+                "flush",
+                "plug"
               ],
               "default": "on_top",
-              "description": "on_top: the lid is the box's full outside size and sits on top of the walls. flush: the lid drops in between the walls so its top is level with the wall tops; the corner screw posts are shortened by the lid thickness and the lid is cut to the inside size minus 'clearance'."
+              "description": "on_top: the lid is the box's full outside size and sits on top of the walls. flush: the lid drops in between the walls so its top is level with the wall tops; the corner screw posts are shortened by the lid thickness and the lid is cut to the inside size minus 'clearance'. plug: no screws and no corner posts; the lid is the box's outside size with a lip underneath that friction-fits inside the four walls (lid prints outside face down). Suits small, snug boxes where the board fills the inside and corner screw posts would be in the way. Size the inside to the board plus 'clearance' and keep corner_radius small (wall + about 0.5) so the board's square corners fit."
             },
             "ledge": {
               "type": "number",
@@ -188,6 +189,45 @@
               "maximum": 4,
               "default": 1.5,
               "description": "flush lids only: width of the ledge around the inside of the walls that the lid rests on, besides the four corner posts (0 = posts only). It has a 45-degree underside so it prints without support. Use 0 only for small lids (about 60 mm or less on the long side)."
+            },
+            "lip_depth": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 1.9,
+              "description": "plug lids only: how far the lip reaches down inside the walls. It must stay above the board and its parts where the lip passes over them (the checks say so)."
+            },
+            "lip_fit": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5,
+              "default": 0.1,
+              "description": "plug lids only: gap between the lip and the inside of the walls, per side. Smaller is tighter. Tune it after a test print."
+            },
+            "lip_wall": {
+              "type": "number",
+              "minimum": 0.8,
+              "maximum": 3,
+              "default": 1.2,
+              "description": "plug lids only: thickness of the lip."
+            },
+            "snap": {
+              "type": "boolean",
+              "default": false,
+              "description": "plug lids only: snap the lid in. On each long side two slits free the middle of the lip as a springy tab with a small ridge on its outside face, which clicks into a groove inside the wall (both with faces about 51 degrees from horizontal, so they print without support)."
+            },
+            "snap_length": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 150,
+              "description": "plug lids with snap: length of each snap tab. Default: a third of the long side."
+            },
+            "snap_catch": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 1.0,
+              "default": 0.4,
+              "description": "plug lids with snap: how far the ridge sticks out from the tab. More holds harder but is harder to open. Tune after a test print."
             }
           }
         },
@@ -218,8 +258,11 @@
               "shape": {
                 "enum": [
                   "rect",
-                  "circle"
-                ]
+                  "circle",
+                  "radio_tower",
+                  "button"
+                ],
+                "description": "rect, circle, or radio_tower: a lid vent in the shape of the KK4HFJ radio tower icon (a mast with a dot on top, a base bar and two pairs of radio waves), set by 'width' and 'rotation'. button: a press for a button on the board, through the lid: a U-shaped slot leaves a springy tongue with a round pad (a keyhole), and a peg under the pad stops 0.5 mm above the button. center = the button's centre (measure it)."
               },
               "center": {
                 "type": "array",
@@ -241,12 +284,51 @@
               "diameter": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "description": "circle only"
+                "description": "circle: hole diameter. button: pad diameter (default 3)."
               },
               "open_top": {
                 "type": "boolean",
                 "default": false,
                 "description": "Wall cut-outs only: a notch open at the top edge of the wall instead of a closed hole. Its bottom edge is v - height/2; it runs up through the wall top and the lid closes it. Use it for parts that stick past the board's ends into the wall (USB sockets, an antenna), so the board can drop in from above. Needs the lid on top (style on_top)."
+              },
+              "width": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 150,
+                "description": "radio_tower only: overall width in mm across the waves; it is about 1.45 times as tall. At least 22 mm, so the plastic between the cuts is 1 mm or more."
+              },
+              "rotation": {
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ],
+                "default": 0,
+                "description": "radio_tower only: which way the tower points, seen from outside the lid. 0 = toward +v (the back), 90 = toward -u, 180 = toward -v, 270 = toward +u."
+              },
+              "press_height": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "button only: height of the button's top (plunger) above the board's top face, measured."
+              },
+              "tongue": {
+                "enum": [
+                  "+u",
+                  "-u",
+                  "+v",
+                  "-v"
+                ],
+                "default": "+v",
+                "description": "button only: which way the tongue runs from the pad to where it stays joined to the lid. Point it toward the middle of the lid."
+              },
+              "tongue_length": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 25,
+                "default": 7.5,
+                "description": "button only: pad centre to the tongue's joined end. Longer is softer to press."
               }
             }
           }
@@ -502,7 +584,7 @@
             },
             "first_pin": {
               "type": "number",
-              "description": "First pin center from the board's -X edge. Default: the rows centered along the board."
+              "description": "First pin center from the board's -X edge, measured with calipers. Always ask for it: the jumper slots are only 0.6 mm longer than the pin row, so if the pins are off by a millimetre or two the end pins sit past the slot ends, a jumper can't reach them and the board is pushed off its screw holes. Many boards have the rows off-centre (on a 30-pin ESP32 DevKit they sit toward the antenna end). Default, with a warning: the rows centered along the board."
             },
             "pitch": {
               "type": "number",
@@ -534,6 +616,21 @@
               "minimum": 0.2,
               "default": 1.0,
               "description": "How far the pin tips stay inside the bottom face of the box, mm. 1.0 leaves margin for a floor that lifts slightly at one end while printing."
+            },
+            "slot_length": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 200,
+              "description": "Length of each jumper slot through the floor, centred on its pin row. Default: the jumper housings side by side plus 0.6 mm (pins x pitch + 0.62). Longer gives room for measuring error at the end pins (a 15-pin DevKit box that fits well uses 40 mm), but the slot must stay clear of the posts under the board."
+            },
+            "hold": {
+              "type": "string",
+              "enum": [
+                "screws",
+                "pegs"
+              ],
+              "default": "screws",
+              "description": "How a header board WITH mounting holes is held. 'screws': screwed to standoffs raised for the pins. 'pegs': the board drops onto thin pegs through its holes (peg = hole screw size minus 0.3 mm) on posts trimmed clear of the jumper slots, and four tubes under the lid press on the board round the holes (the peg tips go up inside them) so it can't lift. Use 'pegs' when a hole sits close to the end of a pin row (e.g. a 30-pin ESP32 DevKit at the antenna end), where a screw standoff would block the last jumper."
             }
           }
         },
@@ -551,6 +648,12 @@
             0
           ],
           "description": "How far parts stick out past the board's -X and +X ends (an antenna, USB sockets), in mm. Kept clear of the walls and the corner posts. Leave it 0 for parts that reach into wall openings; those openings are the cut-outs."
+        },
+        "edge_height": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Enclosure, plug lid: height above the board's top face of the tallest part within about 2 mm of the board's edges (pin tips, a USB socket at the end), when that is lower than component_height. The lid's lip passes over the edges, so only this height has to clear it. Default: component_height. Measure it."
         }
       }
     }

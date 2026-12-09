@@ -2,10 +2,12 @@
 
 The lid either sits on top of the walls (style on_top) or drops in between them, flush with the wall tops
 (style flush): then the bosses stop one lid thickness down and an optional ledge runs round the inside.
+Style plug: no screws and no corner bosses; a lip under the lid friction-fits inside the four walls.
 
 Origin: center of the base, bottom face at z=0. Base prints opening-up, lid prints flat -- no supports.
 """
-from build123d import (Align, Box, Cylinder, Cone, Part, Plane, Pos, Rot, Rectangle, RectangleRounded, extrude, loft)
+from build123d import (Align, Box, Cylinder, Cone, Part, Plane, Polygon, Pos, Rot, Rectangle, RectangleRounded, extrude,
+                       loft)
 
 C, MIN, MAX = Align.CENTER, Align.MIN, Align.MAX
 
@@ -32,6 +34,7 @@ def resolve(spec: dict) -> dict:
         "lid_screw": SCREWS[p.get("lid", {}).get("screw", "M3")],
         "csk": p.get("lid", {}).get("countersink", False),
         "flush": p.get("lid", {}).get("style", "on_top") == "flush",
+        "plug": p.get("lid", {}).get("style", "on_top") == "plug",
         "pcb": p.get("pcb"), "cutouts": p.get("cutouts", []),
         "din": p.get("mount", {}).get("type", "none") == "din",
     }
@@ -56,6 +59,17 @@ def resolve(spec: dict) -> dict:
         by = min(by, d["iy"] / 2 - d["clr"] - feat - LID_MEAT)
     d["bosses"] = [(sx * bx, sy * by) for sx in (-1, 1) for sy in (-1, 1)]
     d["boss_reach"] = max(d["ix"] / 2 - bx, d["iy"] / 2 - by) + d["boss_r"]   # wall to the boss's far side
+    if d["plug"]:   # held by the lip's friction fit in the walls: no screws, so no bosses
+        lid = p.get("lid", {})
+        d["bosses"], d["boss_reach"] = [], 0
+        d["lip_depth"], d["lip_fit"], d["lip_wall"] = lid.get("lip_depth", 1.9), lid.get("lip_fit", 0.1), lid.get("lip_wall", 1.2)
+        d["lip_band"] = d["lip_fit"] + d["lip_wall"]        # inside the walls, the lip takes this much room
+        # snap: on each long side two slits free the middle third of the lip; a ridge on its outside face
+        # catches in a groove inside the wall
+        d["snap"] = lid.get("snap", False)
+        d["snap_len"] = lid.get("snap_length", round(max(d["ix"], d["iy"]) / 3, 1))
+        d["snap_catch"] = lid.get("snap_catch", 0.4)
+        d["snap_along_x"] = d["ix"] >= d["iy"]
     import din   # here, not at the top: din imports SCREWS from this module
     # DIN clip screws through the floor, world XY (box center = 0,0); cavity coords for the checks
     d["din_holes"] = din.plate_holes() if d["din"] else []
@@ -71,6 +85,8 @@ def resolve(spec: dict) -> dict:
     # The lid carries keeper ribs over the pin rows: it then prints inside-face-up (outside face on the bed)
     # (not needed when the board is also screwed down through its own holes)
     d["lid_ribs"] = _lid_ribs(d) if d["hdr"] and not d["hdr"]["screwed"] else []
+    # Board on pegs: tubes hang from the lid and press on the board round each hole (the peg tip goes up inside)
+    d["lid_tubes"] = _lid_tubes(d) if d["hdr"] and d["hdr"]["pegs"] else []
     return d
 
 
@@ -79,6 +95,31 @@ HDR_TIP_COVER = 1.0    # pin tips stay this far inside the bottom face (0.4 prin
 PAD_W, PAD_INSET = 6.0, 5.0   # the two pads under the board: width (X) and inset from the board ends
 KEEPER_GAP = 0.4       # lid rib to pin tips
 KEEPER_W = 2.0
+PEG_FIT = 0.3          # peg diameter = the board's hole screw size minus this (the holes take that screw)
+PEG_ABOVE = 1.0        # peg stands this far above the board's top face
+PEG_POST_R = 3.0       # post under each peg, before it is trimmed clear of the jumper housings
+TUBE_R = 2.6           # lid tube pressing on the board round a hole (trimmed clear of the pin rows like the posts)
+SNAP_SLIT = 1.0        # slits each side of a snap tab
+SNAP_GROOVE_CLR = 0.15 # groove in the wall: this much bigger than the ridge all round
+SNAP_SLOPE = 1.25      # ridge/groove faces rise 1.25 per 1 out: about 51 degrees, clearly printable
+BTN_SLOT = 0.8         # lid button: slot cut round the tongue
+BTN_NUB_R = 1.0        # peg under the pad that pushes the button
+BTN_GAP = 0.5          # peg end to the button's top at rest
+TUBE_BORE_FIT = 0.3    # bore = peg diameter + 2 x this, PEG_ABOVE + 0.5 deep
+SLOT_KEEPOUT = 0.3     # posts stay this far outside the jumper slots
+
+
+def peg_d(pcb):
+    return float(pcb["hole_screw"][1:]) - PEG_FIT
+
+
+def slot_keepout(d):
+    """Per pin row (cavity coords): the slot outline grown by SLOT_KEEPOUT. Nothing may stand inside it up to
+    the board, because the Dupont housings come up through the slot to the header spacer."""
+    h = d["hdr"]
+    um = (h["u0"] + h["u1"]) / 2
+    return [(um - h["jumper_len"] / 2 - SLOT_KEEPOUT, um + h["jumper_len"] / 2 + SLOT_KEEPOUT,
+             v - HDR_JUMPER / 2 - SLOT_KEEPOUT, v + HDR_JUMPER / 2 + SLOT_KEEPOUT) for v in h["rows_v"]]
 
 
 def _resolve_headers(d, pcb):
@@ -89,6 +130,9 @@ def _resolve_headers(d, pcb):
     h.setdefault("pin_below", 6.0); h.setdefault("pin_above", 1.1)
     h.setdefault("tip_cover", HDR_TIP_COVER)
     h["screwed"] = bool(pcb.get("holes"))   # board has mounting holes: standoffs (raised for the pins), no pads
+    # hold "pegs": the board drops onto thin pegs through its holes and the lid ribs keep it down. No screw, so no
+    # plastic wall round a pilot hole: a peg fits where a screw standoff would run into the end jumper housing.
+    h["pegs"] = h["screwed"] and h.get("hold", "screws") == "pegs"
     n, pitch = h["pins"], h["pitch"]
     h.setdefault("first_pin", (pcb["x"] - (n - 1) * pitch) / 2)
     h.setdefault("rows_center", pcb["y"] / 2)
@@ -103,7 +147,7 @@ def _resolve_headers(d, pcb):
     h["tip_z"] = h["board_z"] - h["spacer_height"] - h["pin_below"]
     h["board_top"] = h["board_z"] + pcb["thickness"]
     h["engage"] = h["pin_below"]                       # the housings come up to the spacer: the whole pin
-    h["jumper_len"] = round(n * pitch + 0.62, 2)      # housings side by side + 0.6 mm wriggle room (22 pins: 56.5 mm)
+    h["jumper_len"] = h.get("slot_length") or round(n * pitch + 0.62, 2)   # default: housings side by side + 0.6 mm
     # two pads between the rows, clear of the jumper housings (2.54 mm square, centred on each row)
     h["pad_h"] = max(h["row_spacing"] - 2 * (HDR_JUMPER / 2 + 1.5), 2.0)
     h["pads"] = [(ox + PAD_INSET + PAD_W / 2, oy + h["rows_center"]),
@@ -119,6 +163,100 @@ def _lid_ribs(d):
     return [{"u0": h["u0"] - 1, "u1": h["u1"] + 1, "v": v, "z0": bottom} for v in h["rows_v"]]
 
 
+def _snap_prism(length, y_face, out, z_mid, e):
+    """Ridge (or groove tool) with a sloped face above and below: triangle e deep, 2.5e tall, on a face at
+    y = y_face, pointing out (+1/-1) across it, centred at z_mid, `length` long along X. (A box that is
+    longer in Y gets everything rotated by 90 degrees by the caller.)"""
+    h = e * SNAP_SLOPE
+    pts = [(y_face - out * 0.02, z_mid - h), (y_face + out * e, z_mid), (y_face - out * 0.02, z_mid + h)]
+    return extrude(Plane.YZ.offset(-length / 2) * Polygon(*pts, align=None), length)
+
+
+def _along(d, p):
+    return p if d["snap_along_x"] else Rot(0, 0, 90) * p
+
+
+def _snap_sides(d):
+    """(across-coordinate of the inner wall face, out-sign) for the two long sides, world coords."""
+    half = d["iy"] / 2 if d["snap_along_x"] else d["ix"] / 2   # in the along-X frame
+    return [(half, 1), (-half, -1)]
+
+
+def _snap_zmid_lid(d):
+    """Ridge centre in lid coords (lid underside z=0, lip below): its lower 45-degree face ends 0.2 mm above
+    the lip's tip, so the tip leads it in."""
+    return -d["lip_depth"] + d["snap_catch"] * SNAP_SLOPE + 0.2
+
+
+def _lid_tubes(d):
+    """One tube per board hole, except where a lid button's tongue needs the room (the checks report it)."""
+    pcb, ox, oy = d["pcb"], *d["pcb"]["offset"]
+    out = []
+    for hx, hy in pcb["holes"]:
+        u, v = ox + hx, oy + hy
+        hit = any(_btn_box_hit(c, u, v, TUBE_R + 0.5) for c in d["cutouts"] if c["shape"] == "button")
+        if not hit:
+            out.append({"u": u, "v": v, "z0": d["hdr"]["board_top"]})
+    return out
+
+
+def btn_geom(c):
+    """Lid button: pad centre (u, v), pad radius, and the tongue's far (hinge) end along its direction."""
+    rp = c.get("diameter", 3.0) / 2
+    L = c.get("tongue_length", 7.5)
+    du, dv = {"+u": (1, 0), "-u": (-1, 0), "+v": (0, 1), "-v": (0, -1)}[c.get("tongue", "+v")]
+    return rp, L, du, dv
+
+
+def btn_box(c):
+    """Bounding box (u0, u1, v0, v1) of the whole cut round a lid button's tongue."""
+    (u, v), (rp, L, du, dv) = c["center"], btn_geom(c)
+    R = rp + BTN_SLOT
+    ue, ve = u + du * L, v + dv * L      # the joined end: the slot stops there
+    if du:
+        return min(u - R, ue) if du > 0 else min(u - R, ue), max(u + R, ue), v - R, v + R
+    return u - R, u + R, min(v - R, ve), max(v + R, ve)
+
+
+def _btn_box_hit(c, u, v, r):
+    u0, u1, v0, v1 = btn_box(c)
+    return u0 - r < u < u1 + r and v0 - r < v < v1 + r
+
+
+def _btn_cut(d, c, depth, z):
+    """U-shaped slot round a tongue that ends in a round pad (a keyhole): the tongue stays joined at its far end."""
+    (u, v), (rp, L, du, dv) = c["center"], btn_geom(c)
+    x, y = cav(d, u, v)
+    R = rp + BTN_SLOT
+    ang = 0 if du else 90
+    mid = Pos(x + du * L / 2, y + dv * L / 2, z)
+    outer = Pos(x, y, z) * Cylinder(R, depth) + mid * Rot(0, 0, ang) * Box(L, 2 * R, depth)
+    inner = Pos(x, y, z) * Cylinder(rp, depth) + mid * Rot(0, 0, ang) * Box(L + 0.02, 2 * rp, depth + 1)
+    return outer - inner
+
+
+def _btn_nub(d, c):
+    """Peg under the pad, from the lid's inside face down to BTN_GAP above the button."""
+    (u, v) = c["center"]
+    x, y = cav(d, u, v)
+    length = d["lid_seat"] - (_board_top(d) + c["press_height"] + BTN_GAP)
+    return Pos(x, y, 0.01) * Cylinder(BTN_NUB_R, length + 0.01, align=(C, C, MAX)), length
+
+
+def _board_top(d):
+    pcb = d["pcb"]
+    return d["hdr"]["board_top"] if d["hdr"] else d["floor"] + pcb["standoff_height"] + pcb["thickness"]
+
+
+def _keepout_prisms(d, z0, height) -> Part:
+    keep = None
+    for u0, u1, v0, v1 in slot_keepout(d):
+        (x0, y0), (x1, y1) = cav(d, u0, v0), cav(d, u1, v1)
+        k = Pos((x0 + x1) / 2, (y0 + y1) / 2, z0) * Box(x1 - x0, y1 - y0, height, align=(C, C, MIN))
+        keep = k if keep is None else keep + k
+    return keep
+
+
 def _header_cradle(d) -> Part:
     """The two pads the board sits on."""
     h = d["hdr"]
@@ -127,6 +265,23 @@ def _header_cradle(d) -> Part:
     for u, v in h["pads"]:
         x, y = cav(d, u, v)
         p = Pos(x, y, d["floor"] - 0.01) * Box(PAD_W, h["pad_h"], height, align=(C, C, MIN))
+        out = p if out is None else out + p
+    return out
+
+
+def _peg_posts(d) -> Part:
+    """A post under each board hole, trimmed flat where it would meet a jumper housing, with a peg on top that
+    goes up through the hole. Trimmed faces are vertical, so nothing overhangs."""
+    pcb, ox, oy = d["pcb"], *d["pcb"]["offset"]
+    height = pcb["standoff_height"]
+    keep = _keepout_prisms(d, d["floor"] - 0.5, height + 1)
+    out = None
+    for hx, hy in pcb["holes"]:
+        x, y = cav(d, ox + hx, oy + hy)
+        p = Pos(x, y, d["floor"]) * Cylinder(PEG_POST_R, height, align=(C, C, MIN))
+        p -= keep
+        p += Pos(x, y, d["floor"] + height - 0.01) * Cylinder(peg_d(pcb) / 2, pcb["thickness"] + PEG_ABOVE + 0.01,
+                                                              align=(C, C, MIN))
         out = p if out is None else out + p
     return out
 
@@ -148,16 +303,32 @@ def cav(d, u, v):
     return -d["ix"] / 2 + u, -d["iy"] / 2 + v
 
 
+def cutout_wh(c):
+    """Footprint (width along u, height along v) of a cut-out."""
+    if c["shape"] == "rect":
+        return tuple(c["size"])
+    if c["shape"] == "button":
+        u0, u1, v0, v1 = btn_box(c)
+        return u1 - u0, v1 - v0
+    if c["shape"] == "radio_tower":
+        import icons
+        w, h = icons.radio_tower_footprint(c["width"])
+        return (h, w) if c.get("rotation", 0) in (90, 270) else (w, h)
+    return c["diameter"], c["diameter"]
+
+
 def _cutout_tool(d, c):
     face, (u, v) = c["face"], c["center"]
     depth = d["wall"] * 3 if face != "lid" else d["lid_t"] * 3
-    if c["shape"] == "rect":
-        w, h = c["size"]
-    else:
-        w = h = c["diameter"]
+    w, h = cutout_wh(c)
 
     if face == "lid":
         x, y = cav(d, u, v)
+        if c["shape"] == "button":
+            return _btn_cut(d, c, depth, d["lid_t"] / 2)
+        if c["shape"] == "radio_tower":
+            import icons
+            return Pos(x, y, d["lid_t"] / 2) * icons.rotated(icons.radio_tower(c["width"], depth), c.get("rotation", 0))
         tool = (Box(w, h, depth) if c["shape"] == "rect" else Cylinder(w / 2, depth))
         return Pos(x, y, d["lid_t"] / 2) * tool
 
@@ -212,7 +383,9 @@ def build_base(d) -> Part:
     pcb = d["pcb"]
     if d["hdr"] and not d["hdr"]["screwed"]:
         base += _header_cradle(d)
-    if pcb and (not d["hdr"] or d["hdr"]["screwed"]):
+    if pcb and d["hdr"] and d["hdr"]["pegs"]:
+        base += _peg_posts(d)
+    elif pcb and (not d["hdr"] or d["hdr"]["screwed"]):
         s = SCREWS[pcb["hole_screw"]]
         so_r = s["pilot"] / 2 + 1.6
         ox, oy = pcb["offset"]
@@ -231,6 +404,12 @@ def build_base(d) -> Part:
 
     if d["hdr"]:
         base -= _header_slots(d)
+
+    if d.get("snap"):   # grooves inside the long walls for the lid's snap ridges
+        g = d["snap_catch"] + SNAP_GROOVE_CLR
+        z = d["lid_seat"] + _snap_zmid_lid(d)
+        for face, out in _snap_sides(d):
+            base -= _along(d, _snap_prism(d["snap_len"], face, out, z, g))
 
     for c in d["cutouts"]:
         if c["face"] != "lid":
@@ -259,8 +438,52 @@ def build_lid(d) -> Part:
             (x0, y), (x1, _) = cav(d, r["u0"], r["v"]), cav(d, r["u1"], r["v"])
             depth = d["lid_seat"] - r["z0"]
             lid += Pos((x0 + x1) / 2, y, 0.01) * Box(x1 - x0, KEEPER_W, depth + 0.01, align=(C, C, MAX))
-        # print it outside face down so the ribs stand up: flip about X and lift onto the bed
-        depth = max(d["lid_seat"] - r["z0"] for r in d["lid_ribs"])
+    if d["plug"]:
+        # lip hanging from the lid's inside face, lip_fit inside the walls all round, cut where a wall cutout
+        # (e.g. an open-top notch) reaches up into it
+        f, w = d["lip_fit"], d["lip_wall"]
+        ring = (extrude(RectangleRounded(d["ix"] - 2 * f, d["iy"] - 2 * f, max(d["ri"] - f, 0.3)), d["lip_depth"])
+                - extrude(RectangleRounded(d["ix"] - 2 * (f + w), d["iy"] - 2 * (f + w), max(d["ri"] - f - w, 0.3)),
+                          d["lip_depth"]))
+        ring = Pos(0, 0, -d["lip_depth"] + 0.01) * ring
+        for c in d["cutouts"]:
+            if c["face"] != "lid":
+                ring -= Pos(0, 0, -d["lid_seat"]) * _cutout_tool(d, c)
+            elif c["shape"] == "button":   # no lip under a tongue, or it would rub on the wall
+                u0, u1, v0, v1 = btn_box(c)
+                (x0, y0), (x1, y1) = cav(d, u0 - 0.3, v0 - 0.3), cav(d, u1 + 0.3, v1 + 0.3)
+                ring -= Pos((x0 + x1) / 2, (y0 + y1) / 2, -d["lip_depth"] - 1) * Box(x1 - x0, y1 - y0, d["lip_depth"] + 1.5,
+                                                                                    align=(C, C, MIN))
+        if d["snap"]:
+            L, e, f, w = d["snap_len"], d["snap_catch"], d["lip_fit"], d["lip_wall"]
+            for face, out in _snap_sides(d):
+                y_out = face - out * f                          # the lip's outside face
+                for end in (-1, 1):                             # slits through the lip at each end of the tab
+                    slit = Pos(end * (L / 2 + SNAP_SLIT / 2), y_out - out * w / 2, -d["lip_depth"] / 2 - 0.5) * Box(
+                        SNAP_SLIT, w + 0.4, d["lip_depth"] + 1)
+                    ring -= _along(d, slit)
+                ring += _along(d, _snap_prism(L - 1.0, y_out, out, _snap_zmid_lid(d), e))
+        lid += ring
+    for c in d["cutouts"]:
+        if c["face"] == "lid" and c["shape"] == "button" and d["pcb"]:
+            nub, length = _btn_nub(d, c)
+            if length > 0:
+                lid += nub
+    if d["lid_tubes"]:
+        # tubes from the lid's inside face (z=0) down to the board's top face, bored for the peg tips, and
+        # trimmed flat where they would come over the pin rows (same keep-out as the posts under the board)
+        depth = d["lid_seat"] - d["lid_tubes"][0]["z0"]
+        bore = peg_d(d["pcb"]) / 2 + TUBE_BORE_FIT
+        tubes = None
+        for t in d["lid_tubes"]:
+            x, y = cav(d, t["u"], t["v"])
+            tb = Pos(x, y, 0.01) * Cylinder(TUBE_R, depth + 0.01, align=(C, C, MAX))
+            tb -= Pos(x, y, -depth - 0.01) * Cylinder(bore, PEG_ABOVE + 0.5 + 0.01, align=(C, C, MIN))
+            tubes = tb if tubes is None else tubes + tb
+        tubes -= _keepout_prisms(d, -depth - 1, depth + 1)
+        lid += tubes
+    if d["lid_ribs"] or d["lid_tubes"] or d["plug"] or any(c["shape"] == "button" for c in d["cutouts"]):
+        # print it outside face down so the ribs / tubes stand up: flip about X and lift onto the bed
         lid = Pos(0, 0, d["lid_t"]) * Rot(180, 0, 0) * lid
     return lid
 
@@ -288,6 +511,7 @@ def assembly(d):
     """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
     return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
             "lid": ({"assembled": [0, 0, d["lid_seat"] + d["lid_t"]], "exploded": [0, 0, d["oz"] + 30 + d["lid_t"]],
-                     "rot": [180, 0, 0]} if d["lid_ribs"] else
+                     "rot": [180, 0, 0]} if d["lid_ribs"] or d["lid_tubes"] or d["plug"] or any(
+                         c["shape"] == "button" for c in d["cutouts"]) else
                     {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]}),
             **({"din_clip": {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}} if d["din"] else {})}

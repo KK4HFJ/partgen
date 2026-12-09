@@ -1,0 +1,116 @@
+{
+  "family": "enclosure",
+  "name": "esp32_devkit_snug_box",
+  "intent": "Snug box for the same 30-pin ESP32 DevKit (pins-down headers, measured), in the style of a green box that fits well: inside = board + 0.25 mm per side, no corner screw posts, the board drops onto four pegs through its holes, and a plug lid with a 1.9 mm lip friction-fits inside the four walls; tubes under the lid press on the board round the holes. Jumper slots 40 mm long; first pin 10 mm from the USB end. EN and BOOT pressed through the lid by two keyhole tongues (buttons 3 mm from the USB end, 6 mm in from each long edge, tops 2 mm above the board); no lid tubes at the USB end, where the tongues are. Measured: board 1.45 mm thick, ESP32 shield top 3.3 mm above the board, micro-USB 2.55 mm. The lid underside sits 0.3 mm over the shield, so if the board lifts the shield meets the lid before the button pegs (0.5 mm) press a button. Micro-USB in an open-top notch so the cable plug fits. edge_height 1.5 = the pin tips: the micro-USB (2.55 mm) is in the notch, where the lip is cut away. The lid snaps in like the green one: a springy middle third of the lip on each long side with a ridge that clicks into a groove inside the wall.",
+  "params": {
+    "inner": {
+      "x": 52.0,
+      "y": 29.0,
+      "z": 12.15
+    },
+    "wall": 2.0,
+    "floor": 2.0,
+    "corner_radius": 2.5,
+    "lid": {
+      "style": "plug",
+      "thickness": 2.0,
+      "lip_depth": 1.9,
+      "snap": true
+    },
+    "pcb": {
+      "x": 51.5,
+      "y": 28.5,
+      "thickness": 1.45,
+      "offset": [
+        0.25,
+        0.25
+      ],
+      "component_height": 3.3,
+      "hole_screw": "M2.5",
+      "holes": [
+        [
+          2.3,
+          2.3
+        ],
+        [
+          49.2,
+          2.3
+        ],
+        [
+          2.3,
+          26.2
+        ],
+        [
+          49.2,
+          26.2
+        ]
+      ],
+      "headers": {
+        "pins": 15,
+        "row_spacing": 25.4,
+        "spacer_height": 2.6,
+        "pin_below": 5.5,
+        "pin_above": 1.5,
+        "first_pin": 10.0,
+        "slot_length": 40.0,
+        "hold": "pegs"
+      },
+      "edge_height": 1.5
+    },
+    "cutouts": [
+      {
+        "label": "usb",
+        "face": "left",
+        "shape": "rect",
+        "center": [
+          14.5,
+          9.82
+        ],
+        "size": [
+          12,
+          7
+        ],
+        "open_top": true
+      },
+      {
+        "label": "vent",
+        "face": "lid",
+        "shape": "radio_tower",
+        "center": [
+          26.0,
+          14.5
+        ],
+        "width": 22,
+        "rotation": 270
+      },
+      {
+        "label": "EN",
+        "face": "lid",
+        "shape": "button",
+        "center": [
+          3.25,
+          6.25
+        ],
+        "press_height": 2.0,
+        "tongue": "+v"
+      },
+      {
+        "label": "BOOT",
+        "face": "lid",
+        "shape": "button",
+        "center": [
+          3.25,
+          22.75
+        ],
+        "press_height": 2.0,
+        "tongue": "-v"
+      }
+    ],
+    "clearance": 0.2
+  },
+  "print": {
+    "material": "PLA",
+    "strength": "normal",
+    "outdoor": false
+  }
+}
