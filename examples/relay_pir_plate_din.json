@@ -1,0 +1,85 @@
+{
+  "family": "plate",
+  "name": "relay_pir_plate_din",
+  "intent": "Same plate as relay_pir_plate, mounted on TS35 DIN rail with the clip.",
+  "params": {
+    "plate": {
+      "x": 112,
+      "y": 50,
+      "thickness": 3
+    },
+    "boards": [
+      {
+        "label": "relay module",
+        "x": 50,
+        "y": 26,
+        "offset": [
+          12,
+          12
+        ],
+        "hole_screw": "M3",
+        "standoff_height": 5,
+        "holes": [
+          [
+            3,
+            3
+          ],
+          [
+            47,
+            3
+          ],
+          [
+            3,
+            23
+          ],
+          [
+            47,
+            23
+          ]
+        ]
+      },
+      {
+        "label": "PIR sensor (HC-SR501)",
+        "x": 32.3,
+        "y": 24.3,
+        "offset": [
+          74,
+          13
+        ],
+        "hole_screw": "M2",
+        "standoff_height": 6,
+        "holes": [
+          [
+            1.9,
+            12.15
+          ],
+          [
+            30.4,
+            12.15
+          ]
+        ]
+      }
+    ],
+    "mount": {
+      "type": "din"
+    },
+    "cutouts": [
+      {
+        "label": "wire pass-through",
+        "shape": "rect",
+        "center": [
+          90,
+          44
+        ],
+        "size": [
+          8,
+          5
+        ]
+      }
+    ]
+  },
+  "print": {
+    "material": "PLA",
+    "strength": "normal"
+  }
+}

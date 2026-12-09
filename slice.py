@@ -43,11 +43,24 @@ def part_extents(stl):
     return [float(v) for v in trimesh.load(stl).extents]
 
 
-def brim_mm(spec, extents=None):
+# Parts that must never get a brim: the DIN clip's spring slot opens to the outside, and a brim would fill
+# it and weld the latch to the body.
+NO_BRIM_PARTS = {"din_clip"}
+
+
+def part_of(spec, stl):
+    """Part name from an STL path named <spec name>_<part>.stl."""
+    stem = Path(stl).stem
+    return stem[len(spec["name"]) + 1:] if stem.startswith(spec["name"] + "_") else stem
+
+
+def brim_mm(spec, extents=None, part=None):
     """Brim width for one part. 'auto' adds one where a part is likely to lift: tall parts, parts that are
     tall for their footprint (more leverage on the corners), ASA, which warps, and PLA: this printer's
     smooth PEI sheet is worn, and PLA parts without a brim have come loose mid-print."""
     pr = spec.get("print", {})
+    if part in NO_BRIM_PARTS:
+        return 0
     mode = pr.get("brim", "auto")
     if mode in ("on", "off"):
         return BRIM_MM if mode == "on" else 0
@@ -60,7 +73,7 @@ def brim_mm(spec, extents=None):
     return BRIM_MM if z >= 20 or z >= 0.5 * min(x, y) else 0
 
 
-def overrides(spec, extents=None):
+def overrides(spec, extents=None, part=None):
     pr = spec.get("print", {})
     material = pr.get("material", "PLA")
     if pr.get("outdoor") and material == "PLA":
@@ -68,13 +81,13 @@ def overrides(spec, extents=None):
     o = dict(STRENGTH[pr.get("strength", "normal")])
     o["support_material"] = 0  # both parts are designed support-free
     if extents is not None:   # per part: the brim depends on the part's shape
-        o["brim_width"] = brim_mm(spec, extents)
+        o["brim_width"] = brim_mm(spec, extents, part)
         o["brim_type"] = "outer_only"
     return material, o
 
 
 def build_cmd(spec, stl, gcode, extents=None):
-    material, o = overrides(spec, extents if extents is not None else (part_extents(stl) or []))
+    material, o = overrides(spec, extents if extents is not None else (part_extents(stl) or []), part_of(spec, stl))
     cmd = [_env("PRUSASLICER", "prusa-slicer"), "--export-gcode"]
     for ini in profiles(material):
         cmd += ["--load", str(ini)]
@@ -128,4 +141,4 @@ def slice_part(spec, stl, gcode, timeout=600):
         tail = (r.stderr or r.stdout or "").strip().splitlines()[-8:]
         return {"ok": False, "error": "PrusaSlicer failed: " + " | ".join(tail)}
     return {"ok": True, "gcode": Path(gcode).name, "bytes": Path(gcode).stat().st_size,
-            "brim_mm": brim_mm(spec, extents), **gcode_stats(gcode)}
+            "brim_mm": brim_mm(spec, extents, part_of(spec, stl)), **gcode_stats(gcode)}

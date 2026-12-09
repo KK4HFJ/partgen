@@ -50,14 +50,14 @@ def run_spec(spec: dict, outdir) -> dict:
         if bed:
             report["ok"] = False; report["stage"] = "mesh"
             report["errors"].append(f"{part_name}: {bed}")
-        report["parts"][part_name] = {**m, "brim_mm": slicer.brim_mm(spec, m["bbox_mm"]),
+        report["parts"][part_name] = {**m, "brim_mm": slicer.brim_mm(spec, m["bbox_mm"], part_name),
                                       "slice_cmd": slicer.command_str(spec, stl.name, stl.with_suffix('.gcode').name, m["bbox_mm"])}
         stls[part_name] = stl
 
     report["material"], report["overrides"] = slicer.overrides(spec)
     report["family"] = spec["family"]
     report["assembly"] = fam.assembly(d)
-    report["preview_png"] = Path(render(stls, fam.VIEWS, out / f"{name}_preview.png")).name
+    report["preview_png"] = Path(render(stls, fam.views(d), out / f"{name}_preview.png")).name
     report["viewer_html"] = Path(write_preview(name, stls, report, out / f"{name}_preview.html")).name
     return _done(out, report)
 

@@ -48,8 +48,8 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
 1. **You describe the part** in a chat web page served by n8n. You can attach photos of the board and PDF
    datasheets. The agent (Claude, with chat memory in Postgres so a conversation survives a browser restart)
    asks for whatever is missing, such as board size, hole positions, connector positions or component height.
-2. **The agent writes the spec.** It reads the schema from the service (`GET /schema`) and fills in the
-   `enclosure` family: inner dimensions, wall, floor, corner radius, lid thickness and screw (M2.5, M3 or M4,
+2. **The agent writes the spec.** It reads the schema from the service (`GET /schema`), picks a family and
+   fills it in. For the `enclosure` family that's: inner dimensions, wall, floor, corner radius, lid thickness and screw (M2.5, M3 or M4,
    optionally countersunk), the PCB outline, standoff height, mounting holes and tallest component, the
    cut-outs (rectangles or circles on the front, back, left, right or lid), and print intent (PLA, PETG or ASA;
    light, normal or strong; outdoor use; brim).
@@ -86,17 +86,29 @@ so you can see what was made and why, and rebuild it later from the same spec.
 
 ## What it can and can't make (yet)
 
-partgen makes one part family so far: a rectangular electronics enclosure with a screw-down lid, a PCB on
-standoffs and openings for connectors, buttons, LEDs and vents. It doesn't do snap fits, hinges, cable glands,
-wall-mounting ears, or curved or freeform shapes. New families are meant to be added the same way: a schema
-section, a module that builds the geometry, and checks for it.
+partgen makes two part families so far:
+
+- **enclosure**: a rectangular box with a screw-down lid, a PCB on standoffs and openings for connectors,
+  buttons, LEDs and vents.
+- **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
+  module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
+  countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part
+  that screws to the middle of the plate), or both. Through-holes for wires are optional. The checks catch
+  boards that overlap or run off the plate, standoffs or wire holes in the way of a screw, and boards that
+  cover a clip screw (fit the clip first).
+
+It doesn't do snap fits, hinges, cable glands, wall-mounting ears, or curved or freeform shapes. New families
+are added the same way: a section in the schema, a module that builds the geometry, its checks and preview
+views, registered in `families.py`.
 
 ## What's in here
 
 | Path | Role |
 |---|---|
 | `spec_schema.json` | The contract. The agent gets this schema and must return a spec that validates against it. |
-| `enclosure.py` | Part family #1: a base with PCB standoffs and cut-outs, and a screw-down lid. `resolve()` derives dimensions; `build_base()` / `build_lid()` make the geometry. |
+| `families.py` | The list of part families. Each provides `build()`, `design_checks()`, preview views and how its parts fit together in the viewer. |
+| `enclosure.py` | Family `enclosure`: a base with PCB standoffs and cut-outs, and a screw-down lid. `resolve()` derives dimensions; `build_base()` / `build_lid()` make the geometry. |
+| `plate.py`, `din.py` | Family `plate`: a mounting plate with board standoffs, corner holes and an optional TS35 DIN-rail clip, plus its checks. |
 | `checks.py` | Schema validation, design rules (PCB fit, boss collisions, lid clearance, cut-outs on their faces, bridge length) and mesh checks (watertight, overhang area). |
 | `render.py`, `preview_html.py`, `preview_template.html` | The 4-view preview PNG (for the vision check) and the interactive 3D viewer (three.js: orbit, exploded view, section cut). |
 | `slice.py` | PrusaSlicer CLI wrapper. Maps intent (strength, outdoor) to a short whitelist of overrides; everything else comes from your exported profiles. |
@@ -105,7 +117,7 @@ section, a module that builds the geometry, and checks for it.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, and two helpers. See [n8n/README.md](n8n/README.md). |
-| `examples/` | An ESP32 DevKit box spec. |
+| `examples/` | An ESP32 DevKit box, and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)

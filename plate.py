@@ -6,6 +6,7 @@ Origin: center of the plate, underside at z=0. Prints top-up, no supports, and t
 from build123d import Box, Cone, Cylinder, Part, Pos, RectangleRounded, extrude, Align
 
 from enclosure import SCREWS
+import din
 
 C, MIN, MAX = Align.CENTER, Align.MIN, Align.MAX
 STANDOFF_WALL = 1.6      # plastic around a board-screw pilot hole, as in the enclosure
@@ -40,8 +41,13 @@ def resolve(spec: dict) -> dict:
     d["mount"]["spec"] = s
     inset = m.get("inset", s["head"] / 2 + 2)
     d["mount"]["inset"] = inset
+    t_ = d["mount"]["type"]
     d["mount"]["holes"] = ([(u, v) for u in (inset, d["x"] - inset) for v in (inset, d["y"] - inset)]
-                           if d["mount"]["type"] == "holes" else [])
+                           if t_ in ("holes", "both") else [])
+    # DIN-rail clip: two countersunk M3 screws through the plate's center, along X (the rail runs along X)
+    d["din"] = t_ in ("din", "both")
+    d["din_holes"] = [(d["x"] / 2 + hx, d["y"] / 2 + hy) for hx, hy in din.plate_holes()] if d["din"] else []
+    d["din_screw"] = SCREWS[din.SCREW]
     return d
 
 
@@ -73,6 +79,13 @@ def build_plate(d) -> Part:
             top_r = s["clear"] / 2 + depth
             plate -= Pos(x, y, t) * Cone(s["clear"] / 2, top_r, depth, align=(C, C, MAX))
 
+    ds = d["din_screw"]
+    for u, v in d["din_holes"]:
+        x, y = world(d, u, v)
+        plate -= Pos(x, y, 0) * Cylinder(ds["clear"] / 2, t, align=(C, C, MIN))
+        depth = min((ds["head"] - ds["clear"]) / 2, t - 0.6)
+        plate -= Pos(x, y, t) * Cone(ds["clear"] / 2, ds["clear"] / 2 + depth, depth, align=(C, C, MAX))
+
     for c in d["cutouts"]:
         x, y = world(d, *c["center"])
         tool = (Box(c["size"][0], c["size"][1], t * 3) if c["shape"] == "rect"
@@ -83,12 +96,25 @@ def build_plate(d) -> Part:
 
 def build(spec: dict):
     d = resolve(spec)
-    return d, {"plate": build_plate(d)}
+    parts = {"plate": build_plate(d)}
+    if d["din"]:
+        parts["din_clip"] = din.build_clip()
+    return d, parts
+
+
+def views(d):
+    if not d["din"]:
+        return VIEWS
+    return VIEWS[:3] + [("DIN clip - end (rail profile)", 0, 0, "din_clip")]
 
 
 def assembly(d):
-    """Where each part sits in the viewer's assembled and exploded views."""
-    return {"plate": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]}}
+    """Where each part sits in the viewer's assembled and exploded views. The clip is printed plate-face
+    down, so it's turned over (180 degrees about Y) to sit under the plate."""
+    a = {"plate": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]}}
+    if d["din"]:
+        a["din_clip"] = {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}
+    return a
 
 
 def _rect(b):
@@ -156,6 +182,34 @@ def design_checks(d):
         for mu, mv in d["mount"]["holes"]:
             if _circle_hits_rect(mu, mv, s["head"] / 2, cr, margin=1.0):
                 errs.append(f"Cutout '{lab}' is too close to the mounting hole at ({mu:.1f},{mv:.1f})")
+
+    if d["din"]:
+        y0, y1 = din.outline_y()
+        cx0, cx1 = X / 2 - din.LENGTH / 2, X / 2 + din.LENGTH / 2
+        cy0, cy1 = Y / 2 + y0, Y / 2 + y1
+        if cx0 < 0 or cy0 < 0:
+            errs.append(f"The plate is smaller than the DIN clip ({din.LENGTH:.0f} x {y1 - y0:.0f} mm); "
+                        f"make it at least that big")
+        hr = d["din_screw"]["head"] / 2
+        for u, v in d["din_holes"]:
+            for b in d["boards"]:
+                for su, sv in b["standoffs"]:
+                    if (su - u) ** 2 + (sv - v) ** 2 < (hr + b["so_r"] + 0.5) ** 2:
+                        errs.append(f"DIN clip screw at ({u:.1f},{v:.1f}) hits a standoff of {b['label']}; "
+                                    f"move the board")
+            for lab, r in rects:
+                if _circle_hits_rect(u, v, hr, r):
+                    warns.append(f"{lab} covers a DIN clip screw: screw the clip on before fitting {lab}")
+                    break
+        for u, v in d["mount"]["holes"]:
+            if cx0 - 3 < u < cx1 + 3 and cy0 - 3 < v < cy1 + 3:
+                errs.append(f"Corner mounting hole at ({u:.1f},{v:.1f}) is under the DIN clip; make the plate "
+                            f"bigger or use mount type 'din' only")
+        for c in d["cutouts"]:
+            w, h = c["size"] if c["shape"] == "rect" else (c["diameter"],) * 2
+            u, v = c["center"]
+            if _overlap((u - w / 2, v - h / 2, u + w / 2, v + h / 2), (cx0, cy0, cx1, cy1)):
+                errs.append(f"Cutout '{c.get('label', 'cutout')}' is under the DIN clip")
 
     if t < 2.5 and max(X, Y) > 120:
         warns.append(f"A {t} mm plate this long may bend or warp; 3 mm or more is safer")

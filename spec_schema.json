@@ -295,11 +295,13 @@
         "mount": {
           "type": "object",
           "additionalProperties": false,
-          "description": "How the plate itself is fastened. holes: one through hole near each corner, for screws into a wall, panel or DIN-rail clip. none: no holes.",
+          "description": "How the plate itself is fastened. holes: a countersunk through-hole near each corner, for screws into a wall or panel. din: two countersunk M3 holes in the middle of the plate (24 mm apart along X) and a separate DIN-rail clip part for TS35 rail; the rail runs along the plate's X. both: corner holes and the DIN clip. none: no holes.",
           "properties": {
             "type": {
               "enum": [
                 "holes",
+                "din",
+                "both",
                 "none"
               ],
               "default": "holes"
@@ -309,7 +311,8 @@
                 "M3",
                 "M4"
               ],
-              "default": "M4"
+              "default": "M4",
+              "description": "Corner holes only; the DIN clip always uses M3."
             },
             "inset": {
               "type": "number",

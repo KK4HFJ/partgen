@@ -177,7 +177,9 @@ function layout() {
     const single = mode.startsWith('part:');
     g.visible = !single || mode === 'part:' + k;
     const at = single ? [0, 0, 0] : ((A[k] || {})[mode] || [0, 0, 0]);
+    const rot = single ? [0, 0, 0] : ((A[k] || {}).rot || [0, 0, 0]);   // degrees, e.g. a part printed upside down
     g.position.set(at[0], at[1], at[2]);
+    g.rotation.set(...rot.map(THREE.MathUtils.degToRad));
   }
   const box = new THREE.Box3();
   for (const g of Object.values(groups)) if (g.visible) { g.updateMatrixWorld(); box.expandByObject(g); }
