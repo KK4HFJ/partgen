@@ -149,7 +149,14 @@ views, registered in `families.py`.
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
 | `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, on a DIN clip, and with jumper slots under its headers) and a relay + PIR plate with corner holes and with a DIN clip. |
+| `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `docs/screenshots/` | The images in this README. |
+
+## Set it up with an AI agent
+
+[AGENTS.md](AGENTS.md) is written for an AI coding agent (Claude Code, Codex, Cursor and similar). It has a
+prompt to paste into your agent, the setup steps with a check after each one, the ground rules (it never
+starts a print, never commits secrets, never invents dimensions), and how to add features and verify them.
 
 ## Quick start (command line only)
 
