@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,6 +121,69 @@ def jobs_link():
     return link(f"/jobs-index?k={view_key('jobs-index')}")
 
 
+def queue_key(job):
+    """Signs a "queue again" button. Separate from the view key, so a shared viewer link can't queue anything."""
+    return view_key("queue:" + job)
+
+
+SETTING_KEYS = ("brim_width", "brim_separation", "layer_height", "perimeters", "fill_density", "fill_pattern",
+                "filament_type", "temperature", "bed_temperature", "support_material")
+
+
+def gcode_settings(path):
+    """The slicer settings PrusaSlicer writes as comments at the end of the G-code (reads only the tail)."""
+    out = {}
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 300_000))
+            for line in f.read().decode("utf-8", "ignore").splitlines():
+                if line.startswith("; ") and " = " in line:
+                    k, v = line[2:].split(" = ", 1)
+                    if k in SETTING_KEYS:
+                        out[k] = v.strip()
+    except OSError:
+        pass
+    return out
+
+
+def _fmt_settings(st):
+    if not st:
+        return ""
+    b = st.get("brim_width", "0")
+    try:
+        bw, sep = float(b), float(st.get("brim_separation", "0") or 0)
+    except ValueError:
+        bw, sep = 0, 0
+    brim = "no brim" if bw <= 0 else (f"brim {bw:g} mm, joined" if sep <= 0 else f"brim {bw:g} mm, {sep:g} mm gap")
+    bits = [brim]
+    if st.get("layer_height"):
+        bits.append(f"{st['layer_height']} mm layers")
+    if st.get("perimeters"):
+        bits.append(f"{st['perimeters']} perimeters")
+    if st.get("fill_density"):
+        bits.append(f"{st['fill_density']} {st.get('fill_pattern', '')}".strip())
+    if st.get("filament_type"):
+        bits.append(f"{st['filament_type'].split(';')[0]} {st.get('temperature', '').split(',')[0]}/"
+                    f"{st.get('bed_temperature', '').split(',')[0]} °C")
+    if st.get("support_material") not in (None, "", "0"):
+        bits.append("supports")
+    return " · ".join(bits)
+
+
+@app.post("/jobs/{job}/queue-again")
+def queue_again(job: str, part: str = Query(...), k: str = Query(...)):
+    """From the Past jobs page: upload a part's existing G-code to OctoPrint again. Never starts a print."""
+    if not JOB_RE.match(job) or not hmac.compare_digest(k, queue_key(job)):
+        raise HTTPException(401, "bad key")
+    r = print_job(job, PrintReq(parts=[part], start=False))
+    msg = (f"Queued {part} of {job} on OctoPrint (not started)." if r.get("ok")
+           else f"Couldn't queue {part} of {job}: {'; '.join(r.get('errors') or ['unknown error'])}")
+    sep = "&" if "?" in jobs_link() else "?"
+    from urllib.parse import quote
+    return RedirectResponse(f"{jobs_link()}{sep}msg={quote(msg)}", status_code=303)
+
+
 @app.get("/jobs-index-link", dependencies=[Depends(require_token)])
 def jobs_index_link():
     """The signed link to the Past jobs page, for n8n or anyone holding the token."""
@@ -137,33 +200,70 @@ def _fmt_secs(s):
 
 
 @app.get("/jobs-index", response_class=HTMLResponse)
-def jobs_index(k: str = Query(...), limit: int = Query(200, ge=1, le=2000)):
+def jobs_index(k: str = Query(...), limit: int = Query(200, ge=1, le=2000), msg: str = Query("")):
     """Past jobs, newest first, with links to each 3D viewer. Same signed-link scheme as the viewer."""
     if not hmac.compare_digest(k, view_key("jobs-index")):
         raise HTTPException(401, "bad view key")
     e = html.escape
     rows = []
+    on_octo = send.file_names()        # None: OctoPrint not reachable
+    newest = {}                        # G-code file name -> the job that queued it last (names repeat across jobs)
+    jobs = []
     for d in sorted((p for p in DATA.iterdir() if p.is_dir() and JOB_RE.match(p.name)), reverse=True)[:limit]:
         try:
             spec, rep_ = load(d)
         except Exception:
             continue
+        jobs.append((d, spec, rep_))
+        for pn, when_q in (rep_.get("queued") or {}).items():
+            g = ((rep_.get("sliced") or {}).get(pn) or {}).get("gcode")
+            if g and (g not in newest or when_q > newest[g][1]):
+                newest[g] = (d.name, when_q)
+    for d, spec, rep_ in jobs:
         job = d.name
         when = f"{job[0:4]}-{job[4:6]}-{job[6:8]} {job[9:11]}:{job[11:13]}"
         vk = view_key(job)
         ok = rep_.get("ok")
         status = "built" if ok else f"failed at {rep_.get('stage', '?')}"
-        parts = []
+        parts, sets = [], []
         sliced = rep_.get("sliced") or {}
         queued = rep_.get("queued") or {}
+        dirty = False
+        qk = queue_key(job)
         for pn in (rep_.get("parts") or {}):
             sp = sliced.get(pn) or {}
-            bits = [pn.replace("_", " ")]
+            bits = [e(pn.replace("_", " "))]
             if sp.get("ok"):
-                bits.append(f"{sp.get('print_time', '')}, {sp.get('filament_g', '')} g")
-            if pn in queued:
-                bits.append("queued")
+                bits.append(e(f"{sp.get('print_time', '')}, {sp.get('filament_g', '')} g"))
+                g = sp.get("gcode")
+                if g and newest.get(g, (None,))[0] == job:
+                    if on_octo is None:
+                        bits.append("queued " + e(queued.get(pn, "")))
+                    else:
+                        older = (d / g).is_file() and pn in queued and time.strftime(
+                            "%Y-%m-%d %H:%M", time.localtime((d / g).stat().st_mtime)) > queued[pn]
+                        bits.append("<span class='off'>not on OctoPrint</span>" if g not in on_octo else
+                                    "<span class='off' title='Re-sliced after it was queued: OctoPrint has the "
+                                    "earlier slice, not the settings shown'>on OctoPrint, earlier slice</span>"
+                                    if older else "<span class='on'>on OctoPrint</span>")
+                elif pn in queued:
+                    bits.append("queued earlier")
+                if g and (d / g).is_file():
+                    bits.append(f"<form method='post' action='{e(link(f'/jobs/{job}/queue-again?part={pn}&k={qk}'))}'>"
+                                f"<button title='Upload this G-code to OctoPrint again. It will not start.'>"
+                                f"Queue again</button></form>")
+                    if "settings" not in sp:
+                        sp["settings"] = gcode_settings(d / g)
+                        dirty = True
+                sets.append(e(_fmt_settings(sp.get("settings"))))
+            else:
+                sets.append("")
             parts.append(" · ".join(b for b in bits if b))
+        if dirty:   # cache the parsed settings so the 4 MB G-code is read once
+            try:
+                (d / "report.json").write_text(json.dumps(rep_, indent=2))
+            except OSError:
+                pass
         links = []
         if ok and next(d.glob("*_preview.html"), None):
             links.append(f'<a href="{e(link(f"/jobs/{job}/viewer?k={vk}"))}">3D viewer</a>')
@@ -175,7 +275,8 @@ def jobs_index(k: str = Query(...), limit: int = Query(200, ge=1, le=2000)):
             f"<tr class='{'' if ok else 'bad'}'><td class='w'>{e(when)}</td>"
             f"<td><strong>{e(spec.get('name', ''))}</strong><div class='m'>{e(spec.get('family', ''))} · {e(status)}</div>"
             + (f"<div class='i'>{e(intent[:180])}{'…' if len(intent) > 180 else ''}</div>" if intent else "")
-            + f"</td><td>{'<br>'.join(e(x) for x in parts)}</td><td class='l'>{' '.join(links)}</td></tr>")
+            + f"</td><td>{'<br>'.join(parts)}</td><td class='s'>{'<br>'.join(sets)}</td>"
+            f"<td class='l'>{' '.join(links)}</td></tr>")
     octo = os.environ.get("OCTOPRINT_URL", "")
     nav = " ".join(x for x in (
         f'<a href="{e(CHAT_URL)}">Chat</a>' if CHAT_URL else "",
@@ -192,11 +293,13 @@ table{{width:100%;border-collapse:collapse}}
 th,td{{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid #26336e}}
 th{{color:#9aa6d8;font-weight:600;font-size:13px}}
 td.w{{white-space:nowrap;color:#9aa6d8}} td.l{{white-space:nowrap}} td.l a{{margin-right:12px}}
-.m{{color:#4fc1c6;font-size:13px}} tr.bad .m{{color:#ff9f6b}} .i{{color:#9aa6d8;font-size:13px;max-width:60ch}}
+.m{{color:#4fc1c6;font-size:13px}} td.s{{color:#9aa6d8;font-size:13px}}
+form{{display:inline;margin-left:6px}} button{{font:600 12px system-ui;color:#0b1433;background:#f7e463;border:0;border-radius:6px;padding:2px 8px;cursor:pointer}}
+.on{{color:#4fc1c6}} .off{{color:#ff9f6b}} .msg{{margin:12px 0 0;padding:8px 12px;border-radius:8px;background:#26336e}} tr.bad .m{{color:#ff9f6b}} .i{{color:#9aa6d8;font-size:13px;max-width:60ch}}
 </style></head><body>
 <header><h1>partgen: past jobs</h1><nav>{nav}</nav></header>
-<main><table><thead><tr><th>When</th><th>Part</th><th>Parts (print time, filament)</th><th></th></tr></thead>
-<tbody>{''.join(rows) or '<tr><td colspan=4>No jobs yet.</td></tr>'}</tbody></table></main></body></html>"""
+<main>{f"<p class='msg'>{e(msg)}</p>" if msg else ""}<table><thead><tr><th>When</th><th>Part</th><th>Parts (print time, filament)</th><th>Settings</th><th></th></tr></thead>
+<tbody>{''.join(rows) or '<tr><td colspan=5>No jobs yet.</td></tr>'}</tbody></table></main></body></html>"""
     return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 

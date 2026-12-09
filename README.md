@@ -35,7 +35,7 @@ description, photos, datasheets
 | ![Plate with DIN-rail clip](docs/screenshots/viewer-plate-din.png) | **A mounting plate** for a relay module and a PIR sensor, with its DIN-rail clip shown exploded underneath. The checks flag that the relay covers a clip screw, so the clip goes on first. |
 | ![Section cut](docs/screenshots/viewer-section.png) | **Section cut** in the 3D viewer. The red edges show the wall and lid thickness, so you can check fits before printing. |
 | ![4-view preview](docs/screenshots/preview-4view.png) | **The preview image** that every build renders. Claude vision compares it with your request and answers MATCH or MISMATCH. |
-| ![Past jobs](docs/screenshots/past-jobs.png) | **Past jobs**, linked from the chat page: every build with its status, print times, filament, what was queued, and links to its 3D viewer and preview. |
+| ![Past jobs](docs/screenshots/past-jobs.png) | **Past jobs**, linked from the chat page: every build with its status, print times, filament, the slicer settings each part was sliced with (brim, layers, infill, temperatures), whether its file is still on OctoPrint, a **Queue again** button that uploads the same G-code without starting it, and links to its 3D viewer and preview. |
 | ![OctoPrint](docs/screenshots/octoprint-queued-lid.png) | **OctoPrint** printing the lid. partgen uploaded both parts; the person at the printer started the print. |
 
 ## Why it's built this way

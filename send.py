@@ -37,3 +37,14 @@ def upload(gcode_path, start=False):
     if r.status_code >= 400:
         return {"ok": False, "error": f"OctoPrint {r.status_code}: {r.text[:200]}"}
     return {"ok": True, "file": p.name, "started": start, "octoprint": r.json().get("files", {}).get("local", {}).get("name")}
+
+
+def file_names():
+    """Names of the G-code files on OctoPrint's local storage (read-only), or None if OctoPrint can't be reached."""
+    try:
+        url, h = _cfg()
+        r = httpx.get(f"{url}/api/files/local", headers=h, params={"recursive": "false"}, timeout=4)
+        r.raise_for_status()
+        return {f.get("name") for f in r.json().get("files", []) if f.get("type") == "machinecode"}
+    except Exception:
+        return None
