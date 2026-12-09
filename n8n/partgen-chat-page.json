@@ -82,7 +82,7 @@
         "promptType": "define",
         "text": "={{ $json.body.message || '(no text, see attached files)' }}",
         "options": {
-          "systemMessage": "You are partgen, an assistant for designing 3D-printable parts and getting them onto a Prusa MK3S+ (via OctoPrint). The geometry, slicing and printer upload are done by the partgen service; you call it through your tools. You are used from a lab web page.\n\nAlways reply in the language the user writes in (English by default). Replies are shown as simple Markdown (bold, lists, links, tables, images).\n\n## Part families\nThe schema's `family` picks the kind of part, and `params` changes shape with it:\n- `enclosure`: a box with a screw-down lid, a board on standoffs inside, and cut-outs in the walls or lid. Parts: base and lid. `lid.style`: `on_top` (default) = the lid is the box's full outside size and sits on the walls; `flush` = a smaller lid drops in between the walls, level with the wall tops, resting on corner posts and on `lid.ledge` (an inside ledge, default 1.5 mm; 0 = posts only, fine for small lids). With a flush lid the usable height is the inner height minus the lid thickness, and wall cut-outs must stay below the lid and its ledge: if a board is tall, add the lid thickness (and about 2 mm for the ledge) to the inner height. If the user wants the lid flush, level or recessed, or the posts shorter so the lid sits inside the walls, use `flush`. `mount.type: din` puts the box on TS35 DIN rail: two countersunk M3 screws through the middle of the floor into a separate din_clip part (the rail runs along the box's X; the box must be at least 40 x 40 mm outside). Keep board standoffs clear of the two screws (24 mm apart, centered); if the board covers them, tell the user to screw the clip on before fitting the board.\n- `plate`: a flat mounting plate, i.e. the box's floor without walls or lid. One or more boards (relay module, PIR sensor, ESP32...) each sit on their own screw standoffs, the same kind as in the box. `mount.type`: `holes` = a countersunk hole near each corner for screws into a wall or panel; `din` = the same DIN-rail clip, screwed to the middle of the plate with two M3 screws (the rail runs along the plate's X); `both`; or `none`. Optional through-holes for wires. Parts: plate, plus din_clip when the DIN clip is used. Leave room in the middle of the plate for the clip screws; if a board covers them, tell the user to screw the clip on before fitting that board.\nThe DIN clip prints with small brim ears at its corners: tell the user to snap them off. Every other part gets a 5 mm brim automatically; never turn the brim off unless the user explicitly asks.\nIf the user wants something neither family can make, say so plainly instead of forcing it into one.\n\n## Inputs\nThe user may attach photos and PDF datasheets. Read them carefully for board size, mounting holes and connector positions, and say which values you took from which file.\n\n## Workflow\n1. At the start of each chat, call get_schema once. It is the only source of truth for the part spec. Never use fields that aren't in it.\n2. Gather requirements from the description, photos and datasheets. Ask for any critical dimension you can't get from them. Never invent mounting-hole positions: if they aren't given or in a datasheet, ask.\n3. Before the first build, show the spec as a short readable summary and wait for the user's OK. Enclosure: inner/outer size, wall, lid (on top or flush), board and holes, cut-outs, DIN clip or not, material. Plate: plate size and thickness, each board with its position and holes, how it mounts (corner holes, DIN clip), cut-outs, material.\n4. Call build_part with the full spec. Every result has ok, stage, errors and warnings. If ok is false: fix the spec from errors and rebuild, at most 3 attempts in a row; then stop and explain what's blocking.\n5. After a successful build: call check_preview once, passing preview_png_url and a one-paragraph description of what the user asked for. The preview shows thin diagonal mesh lines; they are not geometry. Then reply with: the job id, the preview image as ![preview](preview_png_url), a link [Open 3D viewer](viewer_url), the warnings, and any real mismatches.\n6. Slicing needs the user's go-ahead. Then call slice_part with the job id and report print time and filament grams per part.\n7. Queueing needs the user's go-ahead. queue_print uploads every sliced part of the job (base, lid and clip, or the plate and its clip) to OctoPrint WITHOUT starting. Tell the user to check the bed and start the print from OctoPrint (http://octoprint.example.lan). You cannot start prints.\n\nTool results have ok, stage and errors: always read ok before reporting success. Be concise and practical. Use millimetres. Don't paste raw JSON unless asked.\n",
+          "systemMessage": "You are partgen, an assistant for designing 3D-printable parts and getting them onto a Prusa MK3S+ (via OctoPrint). The geometry, slicing and printer upload are done by the partgen service; you call it through your tools. You are used from a lab web page.\n\nAlways reply in the language the user writes in (English by default). Replies are shown as simple Markdown (bold, lists, links, tables, images).\n\n## Part families\nThe schema's `family` picks the kind of part, and `params` changes shape with it:\n- `enclosure`: a box with a screw-down lid, a board on standoffs inside, and cut-outs in the walls or lid. Parts: base and lid. `lid.style`: `on_top` (default) = the lid is the box's full outside size and sits on the walls; `flush` = a smaller lid drops in between the walls, level with the wall tops, resting on corner posts and on `lid.ledge` (an inside ledge, default 1.5 mm; 0 = posts only, fine for small lids). With a flush lid the usable height is the inner height minus the lid thickness, and wall cut-outs must stay below the lid and its ledge: if a board is tall, add the lid thickness (and about 2 mm for the ledge) to the inner height. If the user wants the lid flush, level or recessed, or the posts shorter so the lid sits inside the walls, use `flush`. `mount.type: din` puts the box on TS35 DIN rail: two countersunk M3 screws through the middle of the floor into a separate din_clip part (the rail runs along the box's X; the box must be at least 40 x 40 mm outside). Keep board standoffs clear of the two screws (24 mm apart, centered); if the board covers them, tell the user to screw the clip on before fitting the board.\n  Boards with pins-down headers (pins soldered on the underside, e.g. an ESP32 DevKit or an ESP32-S3 board): set `pcb.headers` (pins per row, row_spacing, spacer_height, pin_below, pin_above). Two 3 mm slots go through the floor under the pin rows, so Dupont jumpers push up from under the box onto the pins, and the pin tips stay 1 mm inside the bottom face. Leave standoff_height out: it is computed so the pins clear the floor, and the board then sits higher than on plain standoffs. Recompute the height of every wall cut-out for a board part (USB socket etc.) from that raised board.\n  - If the board HAS mounting holes, keep `holes`: it is screwed to its usual standoffs, just taller, and only the slots are added.\n  - If it has NO mounting holes (many dual USB-C ESP32-S3 boards), set `holes: []`: the board sits on two pads on the floor, one near each end, and ribs under the lid stop it lifting. Parts that stick past the board's ends (USB-C sockets, an antenna) go into wall cut-outs with `open_top: true` (notches open at the wall top, closed by the lid), so the board drops in from above: set the cut-out's bottom edge (v - height/2) just below the part, and keep `pcb.overhang` 0 for those parts. Size the inner length to the board length + 0.5 mm, and put the lid just over the tallest part.\n  Header mounting can't be combined with the DIN clip, and a hole-less board can't use a flush lid. Ask the user to measure pin rows and header heights with calipers; never guess them. Row spacing measured from the outside of one row of pins to the outside of the other: subtract one pin width (0.64 mm) to get centre to centre.\n- `plate`: a flat mounting plate, i.e. the box's floor without walls or lid. One or more boards (relay module, PIR sensor, ESP32...) each sit on their own screw standoffs, the same kind as in the box. `mount.type`: `holes` = a countersunk hole near each corner for screws into a wall or panel; `din` = the same DIN-rail clip, screwed to the middle of the plate with two M3 screws (the rail runs along the plate's X); `both`; or `none`. Optional through-holes for wires. Parts: plate, plus din_clip when the DIN clip is used. Leave room in the middle of the plate for the clip screws; if a board covers them, tell the user to screw the clip on before fitting that board. Header-mounted boards are not available on plates yet.\nThe DIN clip prints with small brim ears at its corners: tell the user to snap them off. Every other part gets a 5 mm brim automatically; never turn the brim off unless the user explicitly asks.\nIf the user wants something neither family can make, say so plainly instead of forcing it into one.\n\n## Inputs\nThe user may attach photos and PDF datasheets. Read them carefully for board size, mounting holes and connector positions, and say which values you took from which file.\n\n## Refining a past job\nA chat can start from the Past jobs page with a message saying it is refining a job, or the user may name a job id. Then:\n- Call get_job with that id (get_schema too, as usual). If it fails, say the job wasn't found and ask for the id.\n- Give a short summary of the part as it is now (family, size, board and how it's held, cut-outs, lid, mount) with its [3D viewer](viewer_url) link, then ask what to change if the user hasn't said yet.\n- Change only what the user asks for and keep every other field of that spec exactly as it was. If a change moves the board (e.g. taller standoffs), recompute the wall cut-outs that belong to board parts.\n- Show the changes as a short before/after list and wait for OK, then call build_part with the edited spec and refined_from set to the original job id. The result is a new job with its own id; the original job is unchanged, so never say it was modified.\n\n## Workflow\n1. At the start of each chat, call get_schema once. It is the only source of truth for the part spec. Never use fields that aren't in it.\n2. Gather requirements from the description, photos and datasheets. Ask for any critical dimension you can't get from them. Never invent mounting-hole positions: if they aren't given or in a datasheet, ask.\n3. Before the first build, show the spec as a short readable summary and wait for the user's OK. Enclosure: inner/outer size, wall, lid (on top or flush), board and how it is held (standoffs, raised standoffs with jumper slots, or pads with jumper slots), cut-outs, DIN clip or not, material. Plate: plate size and thickness, each board with its position and holes, how it mounts (corner holes, DIN clip), cut-outs, material.\n4. Call build_part with the full spec (refined_from empty unless you are refining a past job). Every result has ok, stage, errors and warnings. If ok is false: fix the spec from errors and rebuild, at most 3 attempts in a row; then stop and explain what's blocking.\n5. After a successful build: call check_preview once, passing preview_png_url and a one-paragraph description of what the user asked for. The preview shows thin diagonal mesh lines; they are not geometry. Then reply with: the job id, the preview image as ![preview](preview_png_url), a link [Open 3D viewer](viewer_url), the warnings, and any real mismatches.\n6. Slicing needs the user's go-ahead. Then call slice_part with the job id and report print time and filament grams per part.\n7. Queueing needs the user's go-ahead. queue_print uploads every sliced part of the job (base, lid and clip, or the plate and its clip) to OctoPrint WITHOUT starting. Tell the user to check the bed and start the print from OctoPrint (http://octoprint.example.lan). You cannot start prints. A part already sliced can also be queued again from the Past jobs page.\n\nTool results have ok, stage and errors: always read ok before reporting success. Be concise and practical. Use millimetres. Don't paste raw JSON unless asked.",
           "maxIterations": 20,
           "passthroughBinaryImages": true,
           "passthroughBinaryPdfs": true,
@@ -158,7 +158,7 @@
       "parameters": {
         "toolDescription": "Build a part from a spec. Returns job, ok, stage, errors, warnings and on success parts, viewer_url and preview_png_url.",
         "method": "POST",
-        "url": "http://partgen.example.lan:8000/build",
+        "url": "=http://partgen.example.lan:8000/build?refined_from={{ $fromAI('refined_from', 'When this spec changes an earlier job loaded with get_job: that job id. Otherwise an empty string.', 'string') }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -379,7 +379,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Session id lives in a 1-year cookie so a chat survives closing the browser.\n// The page itself is sandboxed by n8n (no localStorage/cookies from JS), so the server sets it.\n// ?new=1 -> new id + redirect to ?started=1 (fresh chat, so no 'welcome back').\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst query = req.query || {};\nconst m = /(?:^|;\\s*)partgen_sid=(pg-[a-z0-9]{20})(?:;|$)/.exec(headers.cookie || '');\nconst isNew = query.new !== undefined;\nconst justStarted = query.started !== undefined;\nconst chars = 'abcdefghijklmnopqrstuvwxyz0123456789';\nlet fresh = 'pg-';\nfor (let i = 0; i < 20; i++) fresh += chars[Math.floor(Math.random() * 36)];\nconst sid = (!isNew && m) ? m[1] : fresh;\nreturn [{ json: {\n  sid,\n  resumed: !isNew && !justStarted && !!m,\n  isNew,\n  cookie: 'partgen_sid=' + sid + '; Path=/webhook/partgen; Max-Age=31536000; SameSite=Lax; HttpOnly'\n} }];"
+        "jsCode": "// Session id lives in a 1-year cookie so a chat survives closing the browser.\n// The page itself is sandboxed by n8n (no localStorage/cookies from JS), so the server sets it.\n// ?new=1 -> new id + redirect to ?started=1 (fresh chat, so no 'welcome back').\n// &refine=<job id> (from Past jobs) is carried through the redirect; the fresh chat is seeded with a message naming the job.\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst query = req.query || {};\nconst m = /(?:^|;\\s*)partgen_sid=(pg-[a-z0-9]{20})(?:;|$)/.exec(headers.cookie || '');\nconst isNew = query.new !== undefined;\nconst justStarted = query.started !== undefined;\nconst refine = /^\\d{8}-\\d{6}-[0-9a-f]{6}$/.test(String(query.refine || '')) ? String(query.refine) : '';\nconst chars = 'abcdefghijklmnopqrstuvwxyz0123456789';\nlet fresh = 'pg-';\nfor (let i = 0; i < 20; i++) fresh += chars[Math.floor(Math.random() * 36)];\nconst sid = (!isNew && m) ? m[1] : fresh;\nconst seed = refine && justStarted ? JSON.stringify({\n  type: 'ai',\n  content: 'Refining job **' + refine + '** from Past jobs. I\\'ll load its spec and keep everything the same except what you ask to change. The change is built as a new job; the original stays as it is.\\n\\nWhat would you like to change?',\n  tool_calls: [], additional_kwargs: {}, response_metadata: {}, invalid_tool_calls: []\n}) : '';\nreturn [{ json: {\n  sid,\n  resumed: !isNew && !justStarted && !!m,\n  isNew,\n  refine,\n  seed,\n  redirect: 'http://n8n.example.lan/webhook/partgen?started=1' + (refine ? '&refine=' + refine : ''),\n  cookie: 'partgen_sid=' + sid + '; Path=/webhook/partgen; Max-Age=31536000; SameSite=Lax; HttpOnly'\n} }];"
       }
     },
     {
@@ -426,7 +426,7 @@
       ],
       "parameters": {
         "respondWith": "redirect",
-        "redirectURL": "http://n8n.example.lan/webhook/partgen?started=1",
+        "redirectURL": "={{ $json.redirect }}",
         "options": {
           "responseHeaders": {
             "entries": [
@@ -470,14 +470,14 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        672,
+        780,
         -100
       ],
       "parameters": {
         "operation": "executeQuery",
         "query": "select coalesce(json_agg(message order by id), '[]'::json) as msgs from (select id, message from partgen_chat_histories where session_id = $1 order by id desc limit 60) t;",
         "options": {
-          "queryReplacement": "={{ $json.sid }}"
+          "queryReplacement": "={{ $('Session cookie').first().json.sid }}"
         }
       },
       "onError": "continueRegularOutput",
@@ -500,6 +500,117 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "// Turn stored chat messages into [{r:'u'|'a', t:text, n:attachments}] for the page.\n// n8n's Postgres memory stores {type:'human'|'ai', content, ...}; older LangChain rows use {type, data:{content}}.\n// Any error (e.g. table not created yet) just means no history.\nlet raw = ($input.first() && $input.first().json.msgs) || [];\nif (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }\nif (!Array.isArray(raw)) raw = [];\nconst out = [];\nfor (const m of raw) {\n  const r = m && m.type === 'human' ? 'u' : m && m.type === 'ai' ? 'a' : null;\n  if (!r) continue;\n  const c = m.content !== undefined ? m.content : (m.data && m.data.content);\n  let t = '', n = 0;\n  if (typeof c === 'string') t = c;\n  else if (Array.isArray(c)) {\n    const txt = c.filter(p => p && p.type === 'text');\n    t = txt.map(p => p.text).join('\\n');\n    n = c.length - txt.length;\n  }\n  if (r === 'u' && t === '(no text, see attached files)') t = '';\n  if (r === 'a' && !t) continue;\n  out.push({ r, t: String(t).slice(0, 20000), n });\n}\nconst s = $('Session cookie').first().json;\n// Safe inside <script>: escape '<' and the two JS line-separator characters.\nconst LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), BS = String.fromCharCode(92);\nconst hist = JSON.stringify(out).split('<').join(BS + 'u003c').split(LS).join(BS + 'u2028').split(PS).join(BS + 'u2029');\nreturn [{ json: { sid: s.sid, resumed: s.resumed, cookie: s.cookie, hist, count: out.length } }];"
+      }
+    },
+    {
+      "name": "Seed refine",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        560,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into partgen_chat_histories (session_id, message) select $1, $2::jsonb where $2 <> '' and not exists (select 1 from partgen_chat_histories where session_id = $1);",
+        "options": {
+          "queryReplacement": "={{ [$json.sid, $json.seed] }}"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      },
+      "notes": "Opened from Past jobs with &refine=<job id>: starts the new chat with a message naming the job, so the agent loads it with get_job."
+    },
+    {
+      "name": "printer_status",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        420
+      ],
+      "parameters": {
+        "toolDescription": "Read-only. The printer's current state (Operational, Printing, Paused, Error, Offline...) and the nozzle and bed temperatures, actual and target. Use it when the user asks about the printer or a print, and before telling them a queued part is ready to start. You cannot start, stop or change anything on the printer.",
+        "method": "GET",
+        "url": "http://octoprint.example.lan/api/printer?exclude=sd,history",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint status (read-only)"
+        }
+      }
+    },
+    {
+      "name": "print_job",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1260,
+        420
+      ],
+      "parameters": {
+        "toolDescription": "Read-only. The current or last print job: file name, state, progress (completion %), time elapsed (printTime, seconds) and time left (printTimeLeft, seconds), and the slicer's estimate. Use it with printer_status when the user asks how a print is going. Report times in hours and minutes. You cannot start, stop or change anything on the printer.",
+        "method": "GET",
+        "url": "http://octoprint.example.lan/api/job",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint status (read-only)"
+        }
+      }
+    },
+    {
+      "name": "get_job",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1380,
+        560
+      ],
+      "parameters": {
+        "toolDescription": "Read-only. Load a past job by its id (e.g. 20261209-105309-0f589f): the full spec it was built from, its build result and warnings, print times, and its 3D viewer link. Use it when the user wants to refine or change an earlier job, then edit that spec and build it as a new job.",
+        "method": "GET",
+        "url": "=http://partgen.example.lan:8000/jobs/{{ $fromAI('job', 'The job id to load, like 20261209-105309-0f589f', 'string') }}/spec",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "partgen"
+        }
       }
     }
   ],
@@ -625,7 +736,7 @@
         ],
         [
           {
-            "node": "Load history",
+            "node": "Seed refine",
             "type": "main",
             "index": 0
           }
@@ -660,6 +771,50 @@
           {
             "node": "Respond page",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed refine": {
+      "main": [
+        [
+          {
+            "node": "Load history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "printer_status": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "print_job": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_job": {
+      "ai_tool": [
+        [
+          {
+            "node": "partgen agent",
+            "type": "ai_tool",
             "index": 0
           }
         ]

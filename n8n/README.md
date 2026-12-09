@@ -6,13 +6,15 @@ Three n8n workflows that put a chat front end on the partgen service, and two op
 
 **partgen-chat-page.json: "partgen chat page (lab)"**
 
-- `GET /webhook/partgen` serves a small chat web page. It sets a session cookie (`partgen_sid`) and loads earlier messages for that session from Postgres, so a chat continues after the browser is closed. `?new=1` starts a new chat.
+- `GET /webhook/partgen` serves a small chat web page. It sets a session cookie (`partgen_sid`) and loads earlier messages for that session from Postgres, so a chat continues after the browser is closed. `?new=1` starts a new chat. `?new=1&refine=<job id>` (the **Refine in chat** link on Past jobs) starts a new chat that opens with a message naming that job, so the agent loads it and changes only what you ask for.
 - `POST /webhook/partgen/api` takes the message and any attached photos or PDFs. It runs an AI Agent (Anthropic Claude) with Postgres chat memory (table `partgen_chat_histories`) and these tools:
   - `get_schema`: reads the part spec schema from the partgen service
   - `build_part`: builds a part from a spec
   - `check_preview`: calls the "partgen check preview" workflow
   - `slice_part`: calls the "partgen job action" workflow with `action = slice`
   - `queue_print`: calls the "partgen job action" workflow with `action = queue`, which uploads every sliced part of the job to OctoPrint without starting them
+  - `get_job`: reads a past job's spec from the partgen service (`GET /jobs/<job>/spec`), to refine it; the change is built as a new job with `refined_from` set
+  - `printer_status` and `print_job`: read OctoPrint's printer state and current job with a read-only key, to answer "how is the print going?"
 
   The agent never starts a print. You check the bed and start the print yourself in OctoPrint.
 
@@ -56,7 +58,7 @@ For the print alerts, also:
 1. Import `partgen-job-action.json` and `partgen-check-preview.json` first. Set their credentials and publish (activate) both.
 2. Import `partgen-chat-page.json`.
 3. In the tool nodes `check_preview`, `slice_part` and `queue_print`, select the helper workflows again from the list: "partgen check preview" for `check_preview`, and "partgen job action" for the other two. The exported workflow IDs belong to the original instance and will not match yours. The cached names show which file each node expects.
-4. Replace `partgen.example.lan` (the partgen service, port 8000) and `n8n.example.lan` (your n8n host, used in the "Redirect after new chat" node) with your own hosts. `octoprint.example.lan` appears in the page header and the agent's system message; change it to your OctoPrint address. In the page header, replace `YOUR_JOBS_INDEX_KEY` in the Past jobs link with the key from the partgen service: `GET /jobs-index-link` (with the bearer token) returns the whole link.
+4. Replace `partgen.example.lan` (the partgen service, port 8000) and `n8n.example.lan` (your n8n host, used in the "Session cookie" node for the redirect after a new chat) with your own hosts. `octoprint.example.lan` appears in the page header, the agent's system message and the `printer_status` and `print_job` tools; change it to your OctoPrint address. In the page header, replace `YOUR_JOBS_INDEX_KEY` in the Past jobs link with the key from the partgen service: `GET /jobs-index-link` (with the bearer token) returns the whole link.
 5. Set the credentials in every node that needs one, then publish the chat page.
 6. Open `http://<your-n8n-host>/webhook/partgen`.
 
