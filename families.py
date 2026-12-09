@@ -10,7 +10,7 @@ import checks, enclosure, plate
 
 FAMILIES = {
     "enclosure": SimpleNamespace(build=enclosure.build, design_checks=checks.design_checks,
-                                 views=lambda d: enclosure.VIEWS, assembly=enclosure.assembly),
+                                 views=enclosure.views, assembly=enclosure.assembly),
     "plate": SimpleNamespace(build=plate.build, design_checks=plate.design_checks,
                              views=plate.views, assembly=plate.assembly),
 }

@@ -8,7 +8,8 @@ writes the spec, fixes it when a check fails, and compares the rendered part wit
 It makes two kinds of part so far:
 
 - **Enclosures**: a box with the board on standoffs, openings for connectors, buttons, LEDs and vents, and a
-  screw-down lid that sits on top of the walls or flush with them.
+  screw-down lid that sits on top of the walls or flush with them. Optionally it snaps onto TS35 DIN rail
+  with the same printed clip as the plates, screwed through the floor.
 - **Mounting plates**: a flat plate carrying one or more boards (a relay module, a PIR sensor, an ESP32...)
   on the same screw standoffs, fixed to a wall with countersunk screws or snapped onto TS35 DIN rail with a
   printed clip.
@@ -103,6 +104,8 @@ partgen makes two part families so far:
 - **enclosure**: a rectangular box with a screw-down lid, a PCB on standoffs and openings for connectors,
   buttons, LEDs and vents. The lid either sits on top of the walls or drops in **flush** with the wall tops,
   resting on shortened corner posts and a ledge round the inside (its 45° underside prints without support).
+  With `mount.type: "din"` the box gets two countersunk M3 holes in the floor and the DIN-rail clip as a
+  third part.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
   module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
   countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part
@@ -130,7 +133,7 @@ views, registered in `families.py`.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, and two helpers. See [n8n/README.md](n8n/README.md). |
-| `examples/` | An ESP32 DevKit box (lid on top, and flush), and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | An ESP32 DevKit box (lid on top, flush, and on a DIN clip), and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)

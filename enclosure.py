@@ -33,6 +33,7 @@ def resolve(spec: dict) -> dict:
         "csk": p.get("lid", {}).get("countersink", False),
         "flush": p.get("lid", {}).get("style", "on_top") == "flush",
         "pcb": p.get("pcb"), "cutouts": p.get("cutouts", []),
+        "din": p.get("mount", {}).get("type", "none") == "din",
     }
     d["ox"], d["oy"] = d["ix"] + 2 * d["wall"], d["iy"] + 2 * d["wall"]
     d["oz"] = d["floor"] + d["iz"]
@@ -55,6 +56,10 @@ def resolve(spec: dict) -> dict:
         by = min(by, d["iy"] / 2 - d["clr"] - feat - LID_MEAT)
     d["bosses"] = [(sx * bx, sy * by) for sx in (-1, 1) for sy in (-1, 1)]
     d["boss_reach"] = max(d["ix"] / 2 - bx, d["iy"] / 2 - by) + d["boss_r"]   # wall to the boss's far side
+    import din   # here, not at the top: din imports SCREWS from this module
+    # DIN clip screws through the floor, world XY (box center = 0,0); cavity coords for the checks
+    d["din_holes"] = din.plate_holes() if d["din"] else []
+    d["din_screw"] = SCREWS[din.SCREW]
     if d["pcb"]:
         pcb = d["pcb"]
         pcb.setdefault("thickness", 1.6); pcb.setdefault("standoff_height", 5)
@@ -134,6 +139,13 @@ def build_base(d) -> Part:
             base -= Pos(x, y, d["floor"] + pcb["standoff_height"]) * Cylinder(
                 s["pilot"] / 2, pcb["standoff_height"], align=(C, C, MAX))
 
+    # DIN clip screws: through the floor, countersunk from the inside so the heads sit flush with the floor
+    ds = d["din_screw"]
+    for x, y in d["din_holes"]:
+        base -= Pos(x, y, 0) * Cylinder(ds["clear"] / 2, d["floor"], align=(C, C, MIN))
+        depth = min((ds["head"] - ds["clear"]) / 2, d["floor"] - 0.6)
+        base -= Pos(x, y, d["floor"]) * Cone(ds["clear"] / 2, ds["clear"] / 2 + depth, depth, align=(C, C, MAX))
+
     for c in d["cutouts"]:
         if c["face"] != "lid":
             base -= _cutout_tool(d, c)
@@ -160,14 +172,25 @@ def build_lid(d) -> Part:
 
 def build(spec: dict):
     d = resolve(spec)
-    return d, {"base": build_base(d), "lid": build_lid(d)}
+    parts = {"base": build_base(d), "lid": build_lid(d)}
+    if d["din"]:
+        import din
+        parts["din_clip"] = din.build_clip()
+    return d, parts
 
 
 VIEWS = [("Base - iso", 30, -60, "base"), ("Base - from left", 15, 180, "base"),
          ("Base - top", 89, -90, "base"), ("Lid - iso", 35, -60, "lid")]
 
 
+def views(d):
+    if not d["din"]:
+        return VIEWS
+    return [VIEWS[0], VIEWS[2], VIEWS[3], ("DIN clip - end (rail profile)", 0, 0, "din_clip")]
+
+
 def assembly(d):
     """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
     return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
-            "lid": {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]}}
+            "lid": {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]},
+            **({"din_clip": {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}} if d["din"] else {})}

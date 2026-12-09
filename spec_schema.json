@@ -254,6 +254,20 @@
         },
         "pcb": {
           "$ref": "#/$defs/board"
+        },
+        "mount": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How the box itself is fastened. none: not fastened (default). din: two countersunk M3 holes in the middle of the floor (24 mm apart along X, heads flush on the inside) and a separate DIN-rail clip part for TS35 rail; the rail runs along the box's X. The box must be at least as big as the clip (40 x 40 mm outside).",
+          "properties": {
+            "type": {
+              "enum": [
+                "none",
+                "din"
+              ],
+              "default": "none"
+            }
+          }
         }
       }
     },
