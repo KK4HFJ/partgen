@@ -85,11 +85,17 @@ def schema():
 
 
 @app.post("/build", dependencies=[Depends(require_token)])
-def build(spec: dict):
+def build(spec: dict, refined_from: str = Query("")):
     job = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     d = DATA / job
     with BUILD_SLOTS:
         report = pipeline.run_spec(spec, d)
+    if JOB_RE.match(refined_from or "") and (DATA / refined_from).is_dir():
+        report["refined_from"] = refined_from      # shown on Past jobs, so a chain of refinements can be followed
+        try:
+            (d / "report.json").write_text(json.dumps(report, indent=2))
+        except OSError:
+            pass
     k = view_key(job)
     out = {"job": job, **{x: report.get(x) for x in ("ok", "stage", "errors", "warnings")}}
     if report.get("ok"):
@@ -103,6 +109,20 @@ def build(spec: dict):
 @app.get("/jobs/{job}", dependencies=[Depends(require_token)])
 def job_report(job: str):
     return load(job_dir(job))[1]
+
+
+@app.get("/jobs/{job}/spec", dependencies=[Depends(require_token)])
+def job_spec(job: str):
+    """For the chat agent's get_job tool: the spec a job was built from, to refine it without starting over."""
+    spec, rep_ = load(job_dir(job))
+    k = view_key(job)
+    out = {"job": job, "ok": rep_.get("ok"), "stage": rep_.get("stage"), "errors": rep_.get("errors"),
+           "warnings": rep_.get("warnings"), "refined_from": rep_.get("refined_from"), "spec": spec,
+           "sliced": {p: {x: v.get(x) for x in ("print_time", "filament_g", "brim_mm")}
+                      for p, v in (rep_.get("sliced") or {}).items() if v.get("ok")}}
+    if rep_.get("ok"):
+        out["viewer_url"] = link(f"/jobs/{job}/viewer?k={k}")
+    return out
 
 
 @app.get("/jobs/{job}/viewer", response_class=HTMLResponse)
@@ -270,7 +290,14 @@ def jobs_index(k: str = Query(...), limit: int = Query(200, ge=1, le=2000), msg:
         png = rep_.get("preview_png")
         if png:
             links.append(f'<a href="{e(link(f"/jobs/{job}/files/{png}?k={vk}"))}">preview</a>')
+        if CHAT_URL:
+            sep_ = "&" if "?" in CHAT_URL else "?"
+            links.append(f'<a href="{e(CHAT_URL + sep_ + "new=1&refine=" + job)}" '
+                         f'title="Open a new chat with this job loaded, to change it">Refine in chat</a>')
         intent = spec.get("intent", "")
+        rf = rep_.get("refined_from")
+        if rf:
+            status += f" · refined from {rf}"
         rows.append(
             f"<tr class='{'' if ok else 'bad'}'><td class='w'>{e(when)}</td>"
             f"<td><strong>{e(spec.get('name', ''))}</strong><div class='m'>{e(spec.get('family', ''))} · {e(status)}</div>"
