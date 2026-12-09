@@ -74,6 +74,9 @@ def overrides(spec, extents=None, part=None):
     if extents is not None:   # per part: the brim depends on the part's shape
         o["brim_width"] = brim_mm(spec, extents, part)
         o["brim_type"] = "outer_only"
+        # The Prusa profile leaves a 0.1 mm gap so the brim peels off easily; then the brim only holds itself
+        # down and the part's corners still lift (seen on the MK3S+). Join it to the part.
+        o["brim_separation"] = 0
     return material, o
 
 
