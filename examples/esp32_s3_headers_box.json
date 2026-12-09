@@ -4,7 +4,7 @@
   "intent": "Box for a dual USB-C ESP32-S3 board (56.5 x 28 mm, no mounting holes) held by its pins-down headers; jumpers plug in from under the box. Both USB-C sockets reachable through one opening in the left end; the antenna end stays inside, 3 mm from the wall.",
   "params": {
     "inner": {
-      "x": 66.8,
+      "x": 65.7,
       "y": 43,
       "z": 17
     },
@@ -21,13 +21,13 @@
       "y": 28,
       "thickness": 1.6,
       "offset": [
-        1.3,
+        0.2,
         7.5
       ],
       "holes": [],
       "component_height": 3.4,
       "overhang": [
-        1.0,
+        0.0,
         6.0
       ],
       "headers": {
@@ -48,8 +48,8 @@
           9.8
         ],
         "size": [
-          23.6,
-          7.0
+          20.0,
+          3.5
         ]
       }
     ]
