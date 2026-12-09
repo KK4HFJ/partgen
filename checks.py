@@ -34,6 +34,12 @@ def design_checks(d):
             cx, cy = min(max(bx, x0), x1), min(max(by, y0), y1)
             if math.hypot(bx - cx, by - cy) < br + margin:
                 return True
+            if d["flush"]:   # the corner fill between the boss and the walls
+                fx0, fx1 = (0, bx) if bx < ix / 2 else (bx, ix)
+                fy0, fy1 = (0, by) if by < iy / 2 else (by, iy)
+                for rx0, rx1, ry0, ry1 in ((fx0, fx1, by - br, by + br), (bx - br, bx + br, fy0, fy1)):
+                    if x0 < rx1 + margin and x1 > rx0 - margin and y0 < ry1 + margin and y1 > ry0 - margin:
+                        return True
         return False
 
     pcb = d["pcb"]
@@ -77,7 +83,8 @@ def design_checks(d):
                                                     or v - h / 2 < d["clr"] + 1 or v + h / 2 > iy - d["clr"] - 1):
             errs.append(f"Cutout '{lab}' runs off the edge of the flush lid")
         # side cutouts that land within a boss's footprint along the wall
-        if c["face"] != "lid" and (u - w / 2 < 2 * br or u + w / 2 > span_u - 2 * br):
+        reach = d["boss_reach"]
+        if c["face"] != "lid" and (u - w / 2 < reach or u + w / 2 > span_u - reach):
             warns.append(f"Cutout '{lab}' is next to a corner boss - check it doesn't cut into it")
         if c["face"] != "lid" and w > 10 and v + h / 2 > 0:
             # bridge over a side opening: FDM bridges well up to ~10-15 mm

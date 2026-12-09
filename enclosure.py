@@ -17,6 +17,7 @@ SCREWS = {
     "M4":   {"pilot": 3.3, "clear": 4.5, "head": 8.0},
 }
 BOSS_WALL = 2.4      # plastic around a pilot hole
+LID_MEAT = 2.0       # flush lid: plastic left between the screw head (or clearance hole) and the lid's edge
 PILOT_DEPTH = 10.0   # max depth of lid-screw holes
 
 
@@ -45,7 +46,15 @@ def resolve(spec: dict) -> dict:
     # cylinders give the mesher edges shared by >2 triangles -> non-manifold STL.
     BOSS_SINK = 0.6
     bx, by = d["ix"] / 2 - d["boss_r"] + BOSS_SINK, d["iy"] / 2 - d["boss_r"] + BOSS_SINK
+    if d["flush"]:
+        # The flush lid stops `clr` short of the walls: pull the screws in until the head (or the clearance hole)
+        # has LID_MEAT of lid round it. The boss is then tied back into the corner by a fill block.
+        s = d["lid_screw"]
+        feat = s["head"] / 2 if d["csk"] else s["clear"] / 2
+        bx = min(bx, d["ix"] / 2 - d["clr"] - feat - LID_MEAT)
+        by = min(by, d["iy"] / 2 - d["clr"] - feat - LID_MEAT)
     d["bosses"] = [(sx * bx, sy * by) for sx in (-1, 1) for sy in (-1, 1)]
+    d["boss_reach"] = max(d["ix"] / 2 - bx, d["iy"] / 2 - by) + d["boss_r"]   # wall to the boss's far side
     if d["pcb"]:
         pcb = d["pcb"]
         pcb.setdefault("thickness", 1.6); pcb.setdefault("standoff_height", 5)
@@ -102,7 +111,12 @@ def build_base(d) -> Part:
     boss_h = d["usable_z"]
     for x, y in d["bosses"]:
         base += Pos(x, y, d["floor"]) * Cylinder(d["boss_r"], boss_h, align=(C, C, MIN))
-    if d["ledge"] > 0:
+        if d["flush"]:   # tie the (inboard) boss into its corner: a block from the boss out to both walls
+            sx, sy = (1 if x > 0 else -1), (1 if y > 0 else -1)
+            wx, wy = d["ix"] / 2 + 0.5, d["iy"] / 2 + 0.5            # 0.5 mm into the walls
+            bw, bh = wx - abs(x), wy - abs(y)
+            base += Pos(sx * (abs(x) + bw / 2), y, d["floor"]) * Box(bw, 2 * d["boss_r"], boss_h, align=(C, C, MIN))
+            base += Pos(x, sy * (abs(y) + bh / 2), d["floor"]) * Box(2 * d["boss_r"], bh, boss_h, align=(C, C, MIN))
         base += _ledge(d)
     for x, y in d["bosses"]:
         depth = min(PILOT_DEPTH, boss_h)
