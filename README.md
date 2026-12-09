@@ -106,10 +106,10 @@ partgen makes two part families so far:
   resting on shortened corner posts and a ledge round the inside (its 45° underside prints without support).
   With `mount.type: "din"` the box gets two countersunk M3 holes in the floor and the DIN-rail clip as a
   third part.
-  Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the header
-  spacers rest on a pad on the floor, the pins drop through two narrow slots that locate the board, and the
-  slots widen underneath so Dupont jumpers push up onto the pins from under the box. The pin tips stay
-  inside the case, and ribs under the lid stop just above them so the board can't lift. Parts that stick past the
+  Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the board sits
+  on two pads on the floor, one near each end, and the pins hang over two 3 mm slots through the floor, so
+  Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay inside the case,
+  and ribs under the lid stop just above them so the board can't lift. Parts that stick past the
   board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
   a wall cut-out), so the board drops straight in from above and the lid closes them.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay

@@ -73,16 +73,16 @@ def resolve(spec: dict) -> dict:
     return d
 
 
-HDR_SLOT = 1.2         # narrow slot the pins drop through (0.64 mm pins): locates the board
-HDR_JUMPER = 3.0       # wide slot under it for Dupont housings (2.54 mm square): 3.0 mm wide
-HDR_LIP = 0.6          # narrow part of the slot under the spacer
+HDR_JUMPER = 3.0       # jumper slots through the floor, under each pin row (Dupont housings are 2.54 mm square)
 HDR_TIP_COVER = 0.4    # pin tips stay this far inside the bottom face
+PAD_W, PAD_INSET = 6.0, 5.0   # the two pads under the board: width (X) and inset from the board ends
 KEEPER_GAP = 0.4       # lid rib to pin tips
 KEEPER_W = 2.0
 
 
 def _resolve_headers(d, pcb):
-    """Board held by its pins-down headers: pad, slots and keeper geometry (cavity coords, mm)."""
+    """Board held by its pins-down headers: it sits on two pads between the pin rows, the pins hang over two
+    slots through the floor, and Dupont jumpers push up through the slots onto the pins (cavity coords, mm)."""
     h = dict(pcb["headers"])
     h.setdefault("row_spacing", 25.4); h.setdefault("pitch", 2.54); h.setdefault("spacer_height", 2.5)
     h.setdefault("pin_below", 6.0); h.setdefault("pin_above", 1.1)
@@ -96,13 +96,15 @@ def _resolve_headers(d, pcb):
     h["min_standoff"] = round(h["pin_below"] + HDR_TIP_COVER + h["spacer_height"] - d["floor"], 2)
     if "standoff_height" not in pcb:
         pcb["standoff_height"] = max(h["min_standoff"], 2)
-    h["pad_top"] = d["floor"] + pcb["standoff_height"] - h["spacer_height"]           # world z
-    h["tip_z"] = h["pad_top"] - h["pin_below"]
-    h["board_top"] = d["floor"] + pcb["standoff_height"] + pcb["thickness"]
-    taper = 1.2 * (HDR_JUMPER - HDR_SLOT) / 2                                        # a bit steeper than 45 deg
-    h["jumper_top"] = h["pad_top"] - HDR_LIP - taper
-    h["engage"] = round(h["jumper_top"] - h["tip_z"], 2)                             # pin length a jumper gets
+    h["board_z"] = d["floor"] + pcb["standoff_height"]                                # board underside, world z
+    h["tip_z"] = h["board_z"] - h["spacer_height"] - h["pin_below"]
+    h["board_top"] = h["board_z"] + pcb["thickness"]
+    h["engage"] = h["pin_below"]                       # the housings come up to the spacer: the whole pin
     h["jumper_len"] = round(n * pitch + 0.62, 2)      # housings side by side + 0.6 mm wriggle room (22 pins: 56.5 mm)
+    # two pads between the rows, clear of the jumper housings (2.54 mm square, centred on each row)
+    h["pad_h"] = max(h["row_spacing"] - 2 * (HDR_JUMPER / 2 + 1.5), 2.0)
+    h["pads"] = [(ox + PAD_INSET + PAD_W / 2, oy + h["rows_center"]),
+                 (ox + pcb["x"] - PAD_INSET - PAD_W / 2, oy + h["rows_center"])]
     return h
 
 
@@ -115,32 +117,25 @@ def _lid_ribs(d):
 
 
 def _header_cradle(d) -> Part:
-    """Pad on the floor under the board, with the two pin slots through it and the floor."""
-    pcb, h = d["pcb"], d["hdr"]
-    ox, oy = pcb["offset"]
-    m = 1.0
-    u0, u1 = max(ox - m, 0.3), min(ox + pcb["x"] + m, d["ix"] - 0.3)
-    v0, v1 = max(oy - m, 0.3), min(oy + pcb["y"] + m, d["iy"] - 0.3)
-    (x0, y0), (x1, y1) = cav(d, u0, v0), cav(d, u1, v1)
-    pad_h = h["pad_top"] - d["floor"] + 0.01
-    pad = Pos((x0 + x1) / 2, (y0 + y1) / 2, d["floor"] - 0.01) * Box(x1 - x0, y1 - y0, pad_h, align=(C, C, MIN))
-    return pad
+    """The two pads the board sits on."""
+    h = d["hdr"]
+    height = h["board_z"] - d["floor"] + 0.01
+    out = None
+    for u, v in h["pads"]:
+        x, y = cav(d, u, v)
+        p = Pos(x, y, d["floor"] - 0.01) * Box(PAD_W, h["pad_h"], height, align=(C, C, MIN))
+        out = p if out is None else out + p
+    return out
 
 
 def _header_slots(d) -> Part:
+    """Straight jumper slots through the floor under each pin row."""
     h = d["hdr"]
     xm = (cav(d, h["u0"], 0)[0] + cav(d, h["u1"], 0)[0]) / 2
-    run = h["u1"] - h["u0"]
-    taper = h["pad_top"] - HDR_LIP - h["jumper_top"]
     tools = None
     for v in h["rows_v"]:
         y = cav(d, 0, v)[1]
-        narrow = Pos(xm, y, h["jumper_top"]) * Box(run + HDR_SLOT, HDR_SLOT, h["pad_top"] - h["jumper_top"] + 0.5,
-                                                    align=(C, C, MIN))
-        wide = Pos(xm, y, -0.5) * Box(h["jumper_len"], HDR_JUMPER, h["jumper_top"] + 0.5, align=(C, C, MIN))
-        lo = Plane.XY.offset(h["jumper_top"] - 0.01) * Rectangle(h["jumper_len"], HDR_JUMPER)
-        hi = Plane.XY.offset(h["jumper_top"] + taper) * Rectangle(run + HDR_SLOT, HDR_SLOT)
-        t = narrow + wide + Pos(xm, y, 0) * loft([lo, hi])
+        t = Pos(xm, y, -0.5) * Box(h["jumper_len"], HDR_JUMPER, d["floor"] + 1.0, align=(C, C, MIN))
         tools = t if tools is None else tools + t
     return tools
 

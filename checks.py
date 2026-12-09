@@ -59,8 +59,8 @@ def design_checks(d):
             if pcb["standoff_height"] < h["min_standoff"] - 1e-6:
                 errs.append(f"Board too low for its header pins: they would stick out of the bottom. "
                             f"standoff_height must be at least {h['min_standoff']:.1f} mm")
-            if h["engage"] < 3:
-                warns.append(f"Jumpers only reach {h['engage']:.1f} mm onto the pins: they may not grip")
+            if h["pad_h"] < 4:
+                warns.append("Little room between the pin rows for the pads the board sits on")
             for v in h["rows_v"]:
                 if v - 1.5 < 0 or v + 1.5 > iy:
                     errs.append("A pin row is off the board area or against a wall: check rows_center and row_spacing")

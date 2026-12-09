@@ -481,7 +481,7 @@
           "required": [
             "pins"
           ],
-          "description": "Enclosure only. The board has no mounting holes and is held by its pin headers, soldered pins-down: the header spacers rest on a pad on the floor, the pins drop through two slots in the floor that locate the board, and Dupont jumpers plug onto the pins from under the box (the slots widen underneath for the jumper housings; the pin tips stay inside the bottom face). Ribs under the lid stop just above the pin tips so the board can't lift. With headers, 'holes' should be empty and standoff_height (board underside above the inside floor) defaults to the lowest that keeps the pins inside the case.",
+          "description": "Enclosure only. The board has no mounting holes and is held by its pin headers, soldered pins-down: the board sits on two pads on the floor between the pin rows, the pins hang over two 3 mm slots through the floor, and Dupont jumpers push up through the slots onto the pins from under the box (the pin tips stay inside the bottom face). The board is located by its parts in the wall cut-outs (use open-top notches for USB sockets and antennas past the board ends). Ribs under the lid stop just above the pin tips so the board can't lift. With headers, 'holes' should be empty and standoff_height (board underside above the inside floor) defaults to the lowest that keeps the pins inside the case.",
           "properties": {
             "pins": {
               "type": "integer",
