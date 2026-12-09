@@ -40,15 +40,28 @@
     },
     "cutouts": [
       {
-        "label": "USB-C x2",
+        "label": "USB-C 1",
         "face": "left",
         "shape": "rect",
         "center": [
-          21.5,
+          15.95,
           9.8
         ],
         "size": [
-          20.0,
+          9.3,
+          3.5
+        ]
+      },
+      {
+        "label": "USB-C 2",
+        "face": "left",
+        "shape": "rect",
+        "center": [
+          27.05,
+          9.8
+        ],
+        "size": [
+          9.3,
           3.5
         ]
       }
