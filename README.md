@@ -23,8 +23,10 @@ description, photos, datasheets
 | | |
 |---|---|
 | ![Chat page](docs/screenshots/chat.png) | **The chat page** (n8n + Claude). Here it answers "How is the print going?" from OctoPrint's status, read with a read-only key. The same page takes descriptions, photos and datasheets, and builds, slices and queues parts. |
+| ![Plate with DIN-rail clip](docs/screenshots/viewer-plate-din.png) | **A mounting plate** for a relay module and a PIR sensor, with its DIN-rail clip shown exploded underneath. The checks flag that the relay covers a clip screw, so the clip goes on first. |
 | ![Section cut](docs/screenshots/viewer-section.png) | **Section cut** in the 3D viewer. The red edges show the wall and lid thickness, so you can check fits before printing. |
 | ![4-view preview](docs/screenshots/preview-4view.png) | **The preview image** that every build renders. Claude vision compares it with your request and answers MATCH or MISMATCH. |
+| ![Past jobs](docs/screenshots/past-jobs.png) | **Past jobs**, linked from the chat page: every build with its status, print times, filament, what was queued, and links to its 3D viewer and preview. |
 | ![OctoPrint](docs/screenshots/octoprint-queued-lid.png) | **OctoPrint** printing the lid. partgen uploaded both parts; the person at the printer started the print. |
 
 ## Why it's built this way
