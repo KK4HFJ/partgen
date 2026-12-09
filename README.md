@@ -16,6 +16,70 @@ description, photos, datasheets
    PrusaSlicer --> G-code --> OctoPrint (queued; you start the print yourself)
 ```
 
+## Why it's built this way
+
+Language models are good at understanding "a box for an ESP32 DevKit with a USB-C hole on the front and a
+vent in the lid", and bad at producing exact, printable geometry. So partgen splits the job:
+
+- **The AI only writes a small JSON spec** that has to validate against [`spec_schema.json`](spec_schema.json):
+  inner size, wall and floor, the PCB and its mounting holes, the cut-outs, the screw size and print intent.
+  It never writes CAD code or G-code.
+- **Ordinary Python turns the spec into geometry** with [build123d](https://github.com/gumyr/build123d), so the
+  same spec always gives the same part, and every dimension is derived from rules you can read.
+- **Checks sit between every step.** A spec that doesn't validate, a PCB that doesn't fit, a cut-out that runs
+  off its face or a mesh that isn't watertight is reported back as an error. The agent then changes the spec
+  and tries again, instead of handing you a bad part.
+- **A person stays in charge of the printer.** partgen uploads G-code to OctoPrint, but the chat never starts a
+  print. You check the bed and press start.
+
+## How it works, step by step
+
+1. **You describe the part** in a chat web page served by n8n. You can attach photos of the board and PDF
+   datasheets. The agent (Claude, with chat memory in Postgres so a conversation survives a browser restart)
+   asks for whatever is missing, such as board size, hole positions, connector positions or component height.
+2. **The agent writes the spec.** It reads the schema from the service (`GET /schema`) and fills in the
+   `enclosure` family: inner dimensions, wall, floor, corner radius, lid thickness and screw (M2.5, M3 or M4,
+   optionally countersunk), the PCB outline, standoff height, mounting holes and tallest component, the
+   cut-outs (rectangles or circles on the front, back, left, right or lid), and print intent (PLA, PETG or ASA;
+   light, normal or strong; outdoor use; brim).
+3. **The service builds it** (`POST /build`). `enclosure.py` resolves the dimensions and models a base with
+   rounded walls, four corner screw bosses, PCB standoffs sized for the board's screws and the cut-outs, plus
+   a flat lid with matching (optionally countersunk) screw holes. Both parts are designed to print without
+   supports. They're exported as STL (for slicing) and STEP (for further CAD work).
+4. **Design and mesh checks** run on every build ([`checks.py`](checks.py)):
+   - errors: the PCB doesn't fit the cavity with clearance, it hits a corner boss, a mounting hole lies outside
+     the board, the tallest component reaches the lid, or a cut-out runs off its face;
+   - warnings: less than 2 mm above the tallest component, a cut-out next to a boss, a side opening wider than
+     15 mm (a long bridge that may sag), or a wall under 1.6 mm;
+   - mesh: watertight, consistent winding, volume, bounding box and the area of downward faces steeper than
+     45° (overhangs).
+5. **You and the AI look at it.** The build renders a 4-view preview PNG. A separate n8n workflow gives that
+   image and your original request to Claude vision, which answers MATCH or MISMATCH with a list of problems.
+   You get a link to an interactive three.js viewer (orbit, exploded view, section cut) to check it yourself,
+   and you ask for changes in plain words until it's right.
+6. **Slicing** (`POST /jobs/{job}/slice`) runs the PrusaSlicer command line with *your* exported printer,
+   print and filament profiles. partgen changes only a short whitelist of settings:
+   - strength: light = 2 perimeters, 10% gyroid; normal = 3 perimeters, 20% gyroid; strong = 5 perimeters,
+     40% cubic;
+   - outdoor parts asked for in PLA are printed in PETG, because PLA creeps in sun and heat;
+   - supports are always off;
+   - a 5 mm outer brim is always added for PLA and ASA, and for other materials when a part is 20 mm or
+     taller or at least half as tall as its narrowest side. `"brim": "on"` or `"off"` overrides that.
+   The report shows the slicer's time and filament estimates and the exact command used.
+7. **Queueing** (`POST /jobs/{job}/print`) uploads the G-code to OctoPrint. From the chat it never starts a
+   print. The service starts one only when explicitly asked for a single part and OctoPrint reports the printer
+   idle and ready.
+
+Every build is a job folder with the spec, the STL and STEP files, the preview, the viewer and `report.json`,
+so you can see what was made and why, and rebuild it later from the same spec.
+
+## What it can and can't make (yet)
+
+partgen makes one part family so far: a rectangular electronics enclosure with a screw-down lid, a PCB on
+standoffs and openings for connectors, buttons, LEDs and vents. It doesn't do snap fits, hinges, cable glands,
+wall-mounting ears, or curved or freeform shapes. New families are meant to be added the same way: a schema
+section, a module that builds the geometry, and checks for it.
+
 ## What's in here
 
 | Path | Role |
