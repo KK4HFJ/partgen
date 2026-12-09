@@ -1,31 +1,87 @@
 {
   "family": "plate",
   "name": "relay_pir_plate",
-  "intent": "A mounting plate for a 1-channel relay module and an HC-SR501 PIR sensor, side by side, with four countersunk M4 holes to screw it to a wall or a DIN-rail clip.",
+  "intent": "A mounting plate for a 1-channel relay module and an HC-SR501 PIR sensor, side by side, with four countersunk M4 holes to screw it to a wall or a DIN-rail clip. Illustration: board size and hole positions are placeholders, not measured from a real board.",
   "params": {
-    "plate": { "x": 112, "y": 50, "thickness": 3 },
+    "plate": {
+      "x": 112,
+      "y": 50,
+      "thickness": 3
+    },
     "boards": [
       {
         "label": "relay module",
-        "x": 50, "y": 26,
-        "offset": [12, 12],
+        "x": 50,
+        "y": 26,
+        "offset": [
+          12,
+          12
+        ],
         "hole_screw": "M3",
         "standoff_height": 5,
-        "holes": [[3, 3], [47, 3], [3, 23], [47, 23]]
+        "holes": [
+          [
+            3,
+            3
+          ],
+          [
+            47,
+            3
+          ],
+          [
+            3,
+            23
+          ],
+          [
+            47,
+            23
+          ]
+        ]
       },
       {
         "label": "PIR sensor (HC-SR501)",
-        "x": 32.3, "y": 24.3,
-        "offset": [68, 13],
+        "x": 32.3,
+        "y": 24.3,
+        "offset": [
+          68,
+          13
+        ],
         "hole_screw": "M2",
         "standoff_height": 6,
-        "holes": [[1.9, 12.15], [30.4, 12.15]]
+        "holes": [
+          [
+            1.9,
+            12.15
+          ],
+          [
+            30.4,
+            12.15
+          ]
+        ]
       }
     ],
-    "mount": { "type": "holes", "screw": "M4", "countersink": true },
+    "mount": {
+      "type": "holes",
+      "screw": "M4",
+      "countersink": true
+    },
     "cutouts": [
-      { "label": "wire pass-through", "shape": "rect", "center": [65, 44], "size": [8, 5] }
+      {
+        "label": "wire pass-through",
+        "shape": "rect",
+        "center": [
+          65,
+          44
+        ],
+        "size": [
+          8,
+          5
+        ]
+      }
     ]
   },
-  "print": { "material": "PLA", "strength": "normal" }
+  "print": {
+    "material": "PLA",
+    "strength": "normal"
+  }
 }

@@ -139,7 +139,7 @@ views, registered in `families.py`.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | An ESP32 DevKit box (lid on top, flush, and on a DIN clip), a dual USB-C ESP32-S3 box held by its headers, and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, and on a DIN clip) and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)
@@ -191,7 +191,10 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
 
 ## Before you trust a print
 
-- The ESP32 hole positions in the example are placeholders. DevKit clones vary, so measure your board.
+- Only the ESP32-S3 box (`examples/esp32_s3_headers_box.json`) was built from a measured board and
+  test-fitted. The DevKit box and the relay + PIR plate are illustrations: their board sizes and hole
+  positions are placeholders, not taken from real boards. They build and print fine, but won't fit your
+  boards until you put in your own measurements (calipers, or the board's datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for
   your printer.
 - Tested with a Prusa MK3S+ and PrusaSlicer 2.9. Other printers should work with their own profiles, but
