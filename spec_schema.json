@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "partgen/spec",
   "title": "Part spec (LLM output -> geometry input)",
-  "description": "The LLM's only job is to emit one of these. Everything downstream is deterministic. All lengths in mm. Face coordinates: u/v are measured from the cavity's lower-left corner as seen looking at that face from outside (front/back: u along X from the -X inner wall; left/right: u along Y from the -Y inner wall; v = height above the inside floor). Lid: u along X, v along Y, from the cavity's -X/-Y inner corner.",
+  "description": "The LLM's only job is to emit one of these. Everything downstream is deterministic. All lengths in mm. family picks the part type and the shape of params: 'enclosure' is a box with a screw-down lid; 'plate' is a flat mounting plate with board standoffs (the box's floor without walls or lid). Enclosure face coordinates: u/v are measured from the cavity's lower-left corner as seen looking at that face from outside (front/back: u along X from the -X inner wall; left/right: u along Y from the -Y inner wall; v = height above the inside floor). Lid: u along X, v along Y, from the cavity's -X/-Y inner corner. Plate coordinates: from the plate's -X/-Y corner, X along the plate's length.",
   "type": "object",
   "required": [
     "family",
@@ -13,7 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "family": {
-      "const": "enclosure"
+      "enum": [
+        "enclosure",
+        "plate"
+      ]
     },
     "name": {
       "type": "string",
@@ -23,7 +26,82 @@
       "type": "string",
       "description": "User's original description, kept for the vision check and logs."
     },
+    "print": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "material": {
+          "enum": [
+            "PLA",
+            "PETG",
+            "ASA"
+          ],
+          "default": "PLA"
+        },
+        "strength": {
+          "enum": [
+            "light",
+            "normal",
+            "strong"
+          ],
+          "default": "normal"
+        },
+        "outdoor": {
+          "type": "boolean",
+          "default": false
+        },
+        "brim": {
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "default": "auto",
+          "description": "A 5 mm brim around the first layer for bed adhesion. auto: always on for PLA and ASA; for other materials, on for a part 20 mm or taller or at least half as tall as its narrowest side (these tend to lift), off for flat parts. on/off force it for every part."
+        }
+      }
+    },
     "params": {
+      "type": "object",
+      "description": "Shape depends on family: see $defs/enclosure_params and $defs/plate_params."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "enclosure"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/enclosure_params"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": {
+            "const": "plate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "$ref": "#/$defs/plate_params"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "enclosure_params": {
       "type": "object",
       "required": [
         "inner"
@@ -98,71 +176,6 @@
             }
           }
         },
-        "pcb": {
-          "type": "object",
-          "required": [
-            "x",
-            "y",
-            "offset",
-            "holes"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "x": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "y": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "thickness": {
-              "type": "number",
-              "default": 1.6
-            },
-            "offset": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              },
-              "minItems": 2,
-              "maxItems": 2,
-              "description": "PCB lower-left corner, from the cavity's -X/-Y inner corner."
-            },
-            "standoff_height": {
-              "type": "number",
-              "minimum": 2,
-              "maximum": 30,
-              "default": 5
-            },
-            "component_height": {
-              "type": "number",
-              "minimum": 0,
-              "default": 10,
-              "description": "Tallest part above the PCB top, for the lid clearance check."
-            },
-            "hole_screw": {
-              "enum": [
-                "M2",
-                "M2.5",
-                "M3"
-              ],
-              "default": "M2.5"
-            },
-            "holes": {
-              "type": "array",
-              "items": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "description": "Mounting hole centers, from the PCB's own lower-left corner."
-            }
-          }
-        },
         "cutouts": {
           "type": "array",
           "items": {
@@ -184,7 +197,8 @@
                   "left",
                   "right",
                   "lid"
-                ]
+                ],
+                "description": "Which face. u/v: see the schema description."
               },
               "shape": {
                 "enum": [
@@ -222,41 +236,207 @@
           "minimum": 0,
           "maximum": 1,
           "default": 0.2
+        },
+        "pcb": {
+          "$ref": "#/$defs/board"
         }
       }
     },
-    "print": {
+    "plate_params": {
       "type": "object",
+      "required": [
+        "plate",
+        "boards"
+      ],
+      "additionalProperties": false,
+      "description": "A flat mounting plate: the box's floor without walls or lid. Boards sit on the same screw standoffs as in the enclosure. The top face is up when printing; the underside stays flat.",
+      "properties": {
+        "plate": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 250
+            },
+            "y": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 210
+            },
+            "thickness": {
+              "type": "number",
+              "minimum": 2,
+              "maximum": 8,
+              "default": 3
+            },
+            "corner_radius": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 15,
+              "default": 3
+            }
+          }
+        },
+        "boards": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/board"
+          },
+          "description": "Every board or module on the plate, each with its own standoffs."
+        },
+        "mount": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How the plate itself is fastened. holes: one through hole near each corner, for screws into a wall, panel or DIN-rail clip. none: no holes.",
+          "properties": {
+            "type": {
+              "enum": [
+                "holes",
+                "none"
+              ],
+              "default": "holes"
+            },
+            "screw": {
+              "enum": [
+                "M3",
+                "M4"
+              ],
+              "default": "M4"
+            },
+            "inset": {
+              "type": "number",
+              "minimum": 3,
+              "maximum": 30,
+              "description": "Hole center to the plate edges. Default: screw head radius + 2 mm."
+            },
+            "countersink": {
+              "type": "boolean",
+              "default": true,
+              "description": "90-degree countersink on the top face, so flat-head screws sit flush."
+            }
+          }
+        },
+        "cutouts": {
+          "type": "array",
+          "description": "Through-holes in the plate, e.g. for wires. u along X, v along Y, from the plate's -X/-Y corner.",
+          "items": {
+            "type": "object",
+            "required": [
+              "shape",
+              "center"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "shape": {
+                "enum": [
+                  "rect",
+                  "circle"
+                ]
+              },
+              "center": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "rect: [width along X, height along Y]"
+              },
+              "diameter": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "circle only"
+              }
+            }
+          }
+        }
+      }
+    },
+    "board": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "offset",
+        "holes"
+      ],
       "additionalProperties": false,
       "properties": {
-        "material": {
-          "enum": [
-            "PLA",
-            "PETG",
-            "ASA"
-          ],
-          "default": "PLA"
+        "x": {
+          "type": "number",
+          "exclusiveMinimum": 0
         },
-        "strength": {
-          "enum": [
-            "light",
-            "normal",
-            "strong"
-          ],
-          "default": "normal"
+        "y": {
+          "type": "number",
+          "exclusiveMinimum": 0
         },
-        "outdoor": {
-          "type": "boolean",
-          "default": false
+        "thickness": {
+          "type": "number",
+          "default": 1.6
         },
-        "brim": {
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Board lower-left corner. Enclosure: from the cavity's -X/-Y inner corner. Plate: from the plate's -X/-Y corner."
+        },
+        "standoff_height": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 30,
+          "default": 5
+        },
+        "component_height": {
+          "type": "number",
+          "minimum": 0,
+          "default": 10,
+          "description": "Tallest part above the board top (enclosure: for the lid clearance check)."
+        },
+        "hole_screw": {
           "enum": [
-            "auto",
-            "on",
-            "off"
+            "M2",
+            "M2.5",
+            "M3"
           ],
-          "default": "auto",
-          "description": "A 5 mm brim around the first layer for bed adhesion. auto: always on for PLA and ASA; for other materials, on for a part 20 mm or taller or at least half as tall as its narrowest side (these tend to lift), off for flat parts. on/off force it for every part."
+          "default": "M2.5"
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Mounting hole centers, from the PCB's own lower-left corner."
+        },
+        "label": {
+          "type": "string",
+          "description": "e.g. relay module, PIR sensor"
         }
       }
     }

@@ -8,7 +8,7 @@ from pathlib import Path
 import jsonschema
 from build123d import export_stl, export_step
 
-import enclosure, checks, slice as slicer
+import checks, families, slice as slicer
 from render import render
 from preview_html import write_preview
 
@@ -26,11 +26,12 @@ def run_spec(spec: dict, outdir) -> dict:
 
     name = spec["name"]
     # 2. B-rep geometry.  3. Design rules on the numbers.
+    fam = families.get(spec)
     try:
-        d, parts = enclosure.build(spec)
+        d, parts = fam.build(spec)
     except Exception as e:  # kernel failures (bad boolean, zero-size feature) go back as errors, not 500s
         return _done(out, {"ok": False, "stage": "geometry", "errors": [f"CAD kernel: {e}"], "warnings": []})
-    errs, warns = checks.design_checks(d)
+    errs, warns = fam.design_checks(d)
     if errs:
         return _done(out, {"ok": False, "stage": "design", "errors": errs, "warnings": warns})
 
@@ -45,12 +46,18 @@ def run_spec(spec: dict, outdir) -> dict:
         if not m["watertight"]:
             report["ok"] = False; report["stage"] = "mesh"
             report["errors"].append(f"{part_name}: mesh is not watertight")
+        bed = checks.bed_check(m["bbox_mm"])
+        if bed:
+            report["ok"] = False; report["stage"] = "mesh"
+            report["errors"].append(f"{part_name}: {bed}")
         report["parts"][part_name] = {**m, "brim_mm": slicer.brim_mm(spec, m["bbox_mm"]),
                                       "slice_cmd": slicer.command_str(spec, stl.name, stl.with_suffix('.gcode').name, m["bbox_mm"])}
         stls[part_name] = stl
 
     report["material"], report["overrides"] = slicer.overrides(spec)
-    report["preview_png"] = Path(render([stls["base"], stls["lid"]], out / f"{name}_preview.png")).name
+    report["family"] = spec["family"]
+    report["assembly"] = fam.assembly(d)
+    report["preview_png"] = Path(render(stls, fam.VIEWS, out / f"{name}_preview.png")).name
     report["viewer_html"] = Path(write_preview(name, stls, report, out / f"{name}_preview.html")).name
     return _done(out, report)
 

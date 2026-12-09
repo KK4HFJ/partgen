@@ -123,3 +123,13 @@ def build_lid(d) -> Part:
 def build(spec: dict):
     d = resolve(spec)
     return d, {"base": build_base(d), "lid": build_lid(d)}
+
+
+VIEWS = [("Base - iso", 30, -60, "base"), ("Base - from left", 15, 180, "base"),
+         ("Base - top", 89, -90, "base"), ("Lid - iso", 35, -60, "lid")]
+
+
+def assembly(d):
+    """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
+    return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
+            "lid": {"assembled": [0, 0, d["oz"]], "exploded": [0, 0, d["oz"] + 30]}}

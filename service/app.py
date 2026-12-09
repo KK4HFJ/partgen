@@ -143,7 +143,7 @@ def slice_job(job: str):
 
 
 class PrintReq(BaseModel):
-    parts: list[str] = ["base", "lid"]
+    parts: list[str] | None = None   # default: every part of the job (base + lid, or the plate, ...)
     start: bool = False   # default: queue only, so someone checks the bed before anything moves
 
 
@@ -152,6 +152,7 @@ def print_job(job: str, req: PrintReq):
     d = job_dir(job)
     spec, report = load(d)
     sliced = report.get("sliced") or {}
+    req.parts = req.parts or list(report.get("parts") or sliced)
     missing = [p for p in req.parts if not sliced.get(p, {}).get("ok")]
     if missing:
         return {"job": job, "ok": False, "stage": "print", "errors": [f"not sliced: {', '.join(missing)}"]}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__ preview</title>
-<meta name="claude:search" content="Interactive 3D preview of a generated two-part printed enclosure, a base and a screw-down lid. Drag to orbit, pinch or scroll to zoom, switch between assembled, exploded and single-part views, and slide a section cut through the walls to see inside. A design-check report sits beside the model with mesh stats and the slicer commands. Works like a CAD or slicer model viewer.">
+<meta name="claude:search" content="Interactive 3D preview of a generated 3D-printable part, such as an enclosure with a screw-down lid or a mounting plate with board standoffs. Drag to orbit, pinch or scroll to zoom, switch between assembled, exploded and single-part views, and slide a section cut through the walls to see inside. A design-check report sits beside the model with mesh stats and the slicer commands. Works like a CAD or slicer model viewer.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -61,8 +61,6 @@ button,select,input{font:inherit;color:inherit}
     <div class="seg" role="group" aria-label="View">
       <button data-mode="assembled" aria-pressed="false">Assembled</button>
       <button data-mode="exploded" aria-pressed="true">Exploded</button>
-      <button data-mode="base" aria-pressed="false">Base</button>
-      <button data-mode="lid" aria-pressed="false">Lid</button>
     </div>
     <label class="chk"><input type="checkbox" id="spin"> Auto-rotate</label>
     <label class="chk"><input type="checkbox" id="edges" checked> Edges</label>
@@ -71,7 +69,7 @@ button,select,input{font:inherit;color:inherit}
       <input type="range" id="clip" min="0" max="1000" value="1000" aria-label="Section cut position">
     </div>
   </div>
-  <div class="legend"><span><i style="background:var(--teal)"></i>Base</span><span><i style="background:var(--yel)"></i>Lid</span><span><i style="background:var(--red)"></i>Section cut (inside of walls)</span></div>
+  <div class="legend" id="legend"></div>
 </section>
 
 <style>
@@ -93,7 +91,7 @@ pre{overflow-x:auto;font-size:12.5px;background:#08102a;padding:10px;border-radi
   <h2>Design checks</h2>
   <div id="warns"></div>
   <h2>Parts</h2>
-  <table><thead><tr><th></th><th class="n">Base</th><th class="n">Lid</th></tr></thead><tbody id="stats"></tbody></table>
+  <table><thead><tr id="statshead"></tr></thead><tbody id="stats"></tbody></table>
   <h2>Print</h2>
   <table><tbody id="print"></tbody></table>
   <div id="cmds"></div>
@@ -117,12 +115,22 @@ st.textContent = R.ok ? 'Checks passed' : 'Checks failed'; st.classList.toggle('
 $('warns').innerHTML = (R.errors||[]).length + (R.warnings||[]).length
   ? '<ul class="warn">' + [...(R.errors||[]).map(e=>'Error: '+e), ...(R.warnings||[])].map(w=>'<li>'+esc(w)+'</li>').join('') + '</ul>'
   : '<p class="ok">No errors or warnings.</p>';
-const P = R.parts || {}, b = P.base || {}, l = P.lid || {};
+const P = R.parts || {}, names = Object.keys(D.parts);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
+const PALETTE = ['#4fc1c6', '#f7e463', '#b48cf2', '#7bd88f', '#ff9f6b'];
+const colorOf = k => PALETTE[names.indexOf(k) % PALETTE.length];
 const mm = v => Number.isInteger(+v.toFixed(1)) ? v.toFixed(0) : v.toFixed(1);
 const rows = [['Watertight', x=>x.watertight?'yes':'NO'], ['Triangles', x=>x.triangles?.toLocaleString()],
   ['Volume, cm³', x=>x.volume_cm3], ['Size, mm', x=>(x.bbox_mm||[]).map(mm).join(' × ')],
   ['Overhang >45°, mm²', x=>x.overhang_area_mm2]];
-$('stats').innerHTML = rows.map(([k,f]) => `<tr><td>${esc(k)}</td><td class="n">${esc(f(b)??'')}</td><td class="n">${esc(f(l)??'')}</td></tr>`).join('');
+$('statshead').innerHTML = '<th></th>' + names.map(k => `<th class="n">${esc(cap(k))}</th>`).join('');
+$('stats').innerHTML = rows.map(([k,f]) => `<tr><td>${esc(k)}</td>${names.map(n => `<td class="n">${esc(f(P[n]||{})??'')}</td>`).join('')}</tr>`).join('');
+$('legend').innerHTML = names.map(k => `<span><i style="background:${colorOf(k)}"></i>${esc(cap(k))}</span>`).join('')
+  + '<span><i style="background:var(--red)"></i>Section cut (inside of walls)</span>';
+// one button per part, after Assembled / Exploded; with a single part those two are the same view
+const seg = document.querySelector('.seg');
+if (names.length < 2) seg.querySelector('[data-mode="exploded"]').remove();
+if (names.length > 1) for (const k of names) seg.insertAdjacentHTML('beforeend', `<button data-mode="part:${esc(k)}" aria-pressed="false">${esc(cap(k))}</button>`);
 $('print').innerHTML = [['Material', R.material], ...Object.entries(R.overrides||{})]
   .map(([k,v]) => `<tr><td>${esc(String(k).replace(/_/g,' '))}</td><td class="n">${esc(v)}</td></tr>`).join('');
 $('cmds').innerHTML = Object.entries(P).map(([k,x]) => `<details><summary>Slice command: ${esc(k)}</summary><pre>${esc(x.slice_cmd)}</pre><button class="copy" data-k="${esc(k)}">Copy</button></details>`).join('');
@@ -149,12 +157,11 @@ const grid = new THREE.GridHelper(200, 20, 0x3b4fd8, 0x22306a); grid.rotation.x 
 
 const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e4);
 const loader = new STLLoader(), groups = {}, edgeLines = [];
-const colors = { base: 0x4fc1c6, lid: 0xf7e463 };
 for (const [k, b64] of Object.entries(D.parts)) {
   const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   const geo = loader.parse(bin.buffer);
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colors[k] ?? 0xcccccc, roughness: .55, metalness: .05, clippingPlanes: [clipPlane] })));
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(colorOf(k)), roughness: .55, metalness: .05, clippingPlanes: [clipPlane] })));
   // back faces only become visible where the cut opens a wall: paint them red so the section reads
   g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe8452c, side: THREE.BackSide, clippingPlanes: [clipPlane] })));
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0x0b1433, transparent: true, opacity: .55, clippingPlanes: [clipPlane] }));
@@ -162,14 +169,15 @@ for (const [k, b64] of Object.entries(D.parts)) {
   geo.computeBoundingBox(); g.userData.bb = geo.boundingBox.clone();
   groups[k] = g; scene.add(g);
 }
-const oz = groups.base ? groups.base.userData.bb.max.z : 0;
+const A = R.assembly || {};
 
-let mode = 'exploded';
+let mode = names.length > 1 ? 'exploded' : 'assembled';
 function layout() {
-  if (groups.base) groups.base.visible = mode !== 'lid';
-  if (groups.lid) {
-    groups.lid.visible = mode !== 'base';
-    groups.lid.position.z = mode === 'assembled' ? oz : mode === 'exploded' ? oz + 30 : 0;
+  for (const [k, g] of Object.entries(groups)) {
+    const single = mode.startsWith('part:');
+    g.visible = !single || mode === 'part:' + k;
+    const at = single ? [0, 0, 0] : ((A[k] || {})[mode] || [0, 0, 0]);
+    g.position.set(at[0], at[1], at[2]);
   }
   const box = new THREE.Box3();
   for (const g of Object.values(groups)) if (g.visible) { g.updateMatrixWorld(); box.expandByObject(g); }
@@ -216,7 +224,7 @@ const ro = new ResizeObserver(() => {
   if (!touched) frame(layout());
 });
 ro.observe(stage);
-setMode('exploded');
+setMode(mode);
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 }
 </script>

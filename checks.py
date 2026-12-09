@@ -11,6 +11,17 @@ def validate_spec(spec):
     jsonschema.validate(spec, SCHEMA)
 
 
+BED = (250, 210, 210)   # Prusa MK3S+ print volume, X x Y x Z in mm
+
+
+def bed_check(bbox):
+    """None if the part fits the printer, either way round on the bed; otherwise an error message."""
+    x, y, z = bbox
+    fits = z <= BED[2] and ((x <= BED[0] and y <= BED[1]) or (y <= BED[0] and x <= BED[1]))
+    return None if fits else (f"{x:.0f} x {y:.0f} x {z:.0f} mm doesn't fit the {BED[0]} x {BED[1]} x {BED[2]} mm "
+                              f"print volume")
+
+
 def design_checks(d):
     errs, warns = [], []
     ix, iy, iz = d["ix"], d["iy"], d["iz"]
