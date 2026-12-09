@@ -54,12 +54,10 @@ def design_checks(d):
             errs.append("PCB overlaps a corner screw boss - widen the box or move the PCB")
         h = d.get("hdr")
         if h:
-            if pcb["holes"]:
-                warns.append("The board is held by its headers; its mounting holes are ignored")
             if pcb["standoff_height"] < h["min_standoff"] - 1e-6:
                 errs.append(f"Board too low for its header pins: they would stick out of the bottom. "
                             f"standoff_height must be at least {h['min_standoff']:.1f} mm")
-            if h["pad_h"] < 4:
+            if not h["screwed"] and h["pad_h"] < 4:
                 warns.append("Little room between the pin rows for the pads the board sits on")
             for v in h["rows_v"]:
                 if v - 1.5 < 0 or v + 1.5 > iy:
@@ -69,9 +67,17 @@ def design_checks(d):
             if d["din"]:
                 errs.append("The DIN clip would cover the jumper slots under a header-mounted board; "
                             "use one or the other")
-            if not d["lid_ribs"]:
+            if not h["screwed"] and not d["lid_ribs"]:
                 warns.append("No room for the lid keeper ribs above the pins: the board can lift off its pins; "
                              "make the box taller")
+        if h and h["screwed"]:   # standoffs must not reach into the jumper slots
+            so_r = SCREWS[pcb["hole_screw"]]["pilot"] / 2 + 1.6
+            xa, xb = (h["u0"] + h["u1"]) / 2 - h["jumper_len"] / 2, (h["u0"] + h["u1"]) / 2 + h["jumper_len"] / 2
+            for hx, hy in pcb["holes"]:
+                x, y = ox + hx, oy + hy
+                for v in h["rows_v"]:
+                    if xa - so_r - 0.8 < x < xb + so_r + 0.8 and abs(y - v) < so_r + 1.5 + 0.8:
+                        errs.append(f"Standoff at PCB hole ({hx},{hy}) runs into a jumper slot")
         for hx, hy in pcb["holes"]:
             if not (0 < hx < pcb["x"] and 0 < hy < pcb["y"]):
                 errs.append(f"PCB hole ({hx},{hy}) is outside the board outline")

@@ -69,7 +69,8 @@ def resolve(spec: dict) -> dict:
             d["hdr"] = _resolve_headers(d, pcb)
         pcb.setdefault("standoff_height", 5)
     # The lid carries keeper ribs over the pin rows: it then prints inside-face-up (outside face on the bed)
-    d["lid_ribs"] = _lid_ribs(d) if d["hdr"] else []
+    # (not needed when the board is also screwed down through its own holes)
+    d["lid_ribs"] = _lid_ribs(d) if d["hdr"] and not d["hdr"]["screwed"] else []
     return d
 
 
@@ -87,6 +88,7 @@ def _resolve_headers(d, pcb):
     h.setdefault("row_spacing", 25.4); h.setdefault("pitch", 2.54); h.setdefault("spacer_height", 2.5)
     h.setdefault("pin_below", 6.0); h.setdefault("pin_above", 1.1)
     h.setdefault("tip_cover", HDR_TIP_COVER)
+    h["screwed"] = bool(pcb.get("holes"))   # board has mounting holes: standoffs (raised for the pins), no pads
     n, pitch = h["pins"], h["pitch"]
     h.setdefault("first_pin", (pcb["x"] - (n - 1) * pitch) / 2)
     h.setdefault("rows_center", pcb["y"] / 2)
@@ -205,12 +207,12 @@ def build_base(d) -> Part:
         depth = min(PILOT_DEPTH, boss_h)
         base -= Pos(x, y, d["lid_seat"]) * Cylinder(d["lid_screw"]["pilot"] / 2, depth, align=(C, C, MAX))
 
-    # Board held by its headers: pad + slots; otherwise PCB standoffs
+    # Pins-down headers: jumper slots through the floor. Board without holes sits on two pads; a board with
+    # holes gets its usual standoffs, raised so the pins clear the floor.
     pcb = d["pcb"]
-    if d["hdr"]:
+    if d["hdr"] and not d["hdr"]["screwed"]:
         base += _header_cradle(d)
-        base -= _header_slots(d)
-    elif pcb:
+    if pcb and (not d["hdr"] or d["hdr"]["screwed"]):
         s = SCREWS[pcb["hole_screw"]]
         so_r = s["pilot"] / 2 + 1.6
         ox, oy = pcb["offset"]
@@ -226,6 +228,9 @@ def build_base(d) -> Part:
         base -= Pos(x, y, 0) * Cylinder(ds["clear"] / 2, d["floor"], align=(C, C, MIN))
         depth = min((ds["head"] - ds["clear"]) / 2, d["floor"] - 0.6)
         base -= Pos(x, y, d["floor"]) * Cone(ds["clear"] / 2, ds["clear"] / 2 + depth, depth, align=(C, C, MAX))
+
+    if d["hdr"]:
+        base -= _header_slots(d)
 
     for c in d["cutouts"]:
         if c["face"] != "lid":

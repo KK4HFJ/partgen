@@ -109,7 +109,9 @@ partgen makes two part families so far:
   Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the board sits
   on two pads on the floor, one near each end, and the pins hang over two 3 mm slots through the floor, so
   Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay 1 mm inside the case (`tip_cover`),
-  and ribs under the lid stop just above them so the board can't lift. Parts that stick past the
+  and ribs under the lid stop just above them so the board can't lift. A board that has pins-down headers **and** mounting
+  holes (a classic ESP32 DevKit) keeps its screws: its standoffs are made tall enough for the pins, and the
+  jumper slots are added under the pin rows (`examples/esp32_devkit_headers_box.json`). Parts that stick past the
   board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
   a wall cut-out), so the board drops straight in from above and the lid closes them.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
@@ -139,7 +141,7 @@ views, registered in `families.py`.
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, and on a DIN clip) and a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed), plus illustrations: an ESP32 DevKit box (lid on top, flush, on a DIN clip, and with jumper slots under its headers) and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Quick start (command line only)
