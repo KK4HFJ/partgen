@@ -1,7 +1,7 @@
 {
   "family": "enclosure",
   "name": "esp32_devkit_headers_box",
-  "intent": "Box for a 30-pin ESP32 DevKit with pins-down headers, screwed to raised standoffs through its four holes; Dupont jumpers plug onto the pins from under the box through two slots in the floor. Header heights are NOT measured yet: pin_below and spacer_height are typical values.",
+  "intent": "Box for a 30-pin ESP32 DevKit with pins-down headers, screwed to raised standoffs through its four holes; Dupont jumpers plug onto the pins from under the box through two slots in the floor. Headers measured: same as the S3 board (spacer 2.6, 5.5 mm below, 1.5 above), rows 25.4 apart (26 mm outside to outside). Micro-USB top 4.1 mm above the board.",
   "params": {
     "inner": {
       "x": 70,
@@ -47,8 +47,8 @@
       "headers": {
         "pins": 15,
         "row_spacing": 25.4,
-        "spacer_height": 2.5,
-        "pin_below": 6.0,
+        "spacer_height": 2.6,
+        "pin_below": 5.5,
         "pin_above": 1.5
       }
     },
@@ -59,7 +59,7 @@
         "shape": "rect",
         "center": [
           22.5,
-          11.0
+          11.4
         ],
         "size": [
           12,
