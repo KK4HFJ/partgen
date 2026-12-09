@@ -8,8 +8,10 @@ writes the spec, fixes it when a check fails, and compares the rendered part wit
 It makes two kinds of part so far:
 
 - **Enclosures**: a box with the board on standoffs, openings for connectors, buttons, LEDs and vents, and a
-  screw-down lid that sits on top of the walls or flush with them. Optionally it snaps onto TS35 DIN rail
-  with the same printed clip as the plates, screwed through the floor.
+  screw-down lid that sits on top of the walls or flush with them. Boards with pins-down headers get slots
+  in the floor so Dupont jumpers plug in from underneath, even boards with no mounting holes at all.
+  Optionally the box snaps onto TS35 DIN rail with the same printed clip as the plates, screwed through the
+  floor.
 - **Mounting plates**: a flat plate carrying one or more boards (a relay module, a PIR sensor, an ESP32...)
   on the same screw standoffs, fixed to a wall with countersunk screws or snapped onto TS35 DIN rail with a
   printed clip.
@@ -23,6 +25,8 @@ description, photos, datasheets
         |               (you look, rotate, ask for changes)  <-----+
         v
    PrusaSlicer --> G-code --> OctoPrint (queued; you start the print yourself)
+        |
+   Past jobs: settings, queue again, refine in chat --> a new spec, built as a new job
 ```
 
 ![The 3D viewer: exploded view of an ESP32 DevKit box, with the check results and print settings](docs/screenshots/viewer-exploded.png)
@@ -32,6 +36,9 @@ description, photos, datasheets
 | | |
 |---|---|
 | ![Chat page](docs/screenshots/chat.png) | **The chat page** (n8n + Claude). Here it answers "How is the print going?" from OctoPrint's status, read with a read-only key. The same page takes descriptions, photos and datasheets, and builds, slices and queues parts. |
+| ![Refine in chat](docs/screenshots/chat-refine.png) | **Refine in chat**, opened from Past jobs. The agent loads the job's spec, changes only what you ask for, shows a before/after table and waits for your OK. The change is built as a new job; the original stays as it was. |
+| ![ESP32-S3 box held by its headers](docs/screenshots/viewer-s3-headers.png) | **A dual USB-C ESP32-S3 box** for a board with no mounting holes, measured with calipers and test-printed. The board sits on two pads, jumpers plug onto its pins through two slots in the floor, and the USB-C sockets and antenna drop into open-top notches that the lid closes. |
+| ![DevKit box with jumper slots](docs/screenshots/preview-devkit-headers.png) | **An ESP32 DevKit box** with pins-down headers. It keeps its four screws: the standoffs are raised so the pins clear the floor, and jumper slots run under both pin rows. |
 | ![Plate with DIN-rail clip](docs/screenshots/viewer-plate-din.png) | **A mounting plate** for a relay module and a PIR sensor, with its DIN-rail clip shown exploded underneath. The checks flag that the relay covers a clip screw, so the clip goes on first. |
 | ![Section cut](docs/screenshots/viewer-section.png) | **Section cut** in the 3D viewer. The red edges show the wall and lid thickness, so you can check fits before printing. |
 | ![4-view preview](docs/screenshots/preview-4view.png) | **The preview image** that every build renders. Claude vision compares it with your request and answers MATCH or MISMATCH. |
