@@ -528,6 +528,12 @@
               "maximum": 5,
               "default": 1.1,
               "description": "Pin tips and solder above the board's top surface."
+            },
+            "tip_cover": {
+              "type": "number",
+              "minimum": 0.2,
+              "default": 1.0,
+              "description": "How far the pin tips stay inside the bottom face of the box, mm. 1.0 leaves margin for a floor that lifts slightly at one end while printing."
             }
           }
         },

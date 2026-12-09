@@ -74,7 +74,7 @@ def resolve(spec: dict) -> dict:
 
 
 HDR_JUMPER = 3.0       # jumper slots through the floor, under each pin row (Dupont housings are 2.54 mm square)
-HDR_TIP_COVER = 0.4    # pin tips stay this far inside the bottom face
+HDR_TIP_COVER = 1.0    # pin tips stay this far inside the bottom face (0.4 printed through where the floor lifted)
 PAD_W, PAD_INSET = 6.0, 5.0   # the two pads under the board: width (X) and inset from the board ends
 KEEPER_GAP = 0.4       # lid rib to pin tips
 KEEPER_W = 2.0
@@ -86,14 +86,15 @@ def _resolve_headers(d, pcb):
     h = dict(pcb["headers"])
     h.setdefault("row_spacing", 25.4); h.setdefault("pitch", 2.54); h.setdefault("spacer_height", 2.5)
     h.setdefault("pin_below", 6.0); h.setdefault("pin_above", 1.1)
+    h.setdefault("tip_cover", HDR_TIP_COVER)
     n, pitch = h["pins"], h["pitch"]
     h.setdefault("first_pin", (pcb["x"] - (n - 1) * pitch) / 2)
     h.setdefault("rows_center", pcb["y"] / 2)
     ox, oy = pcb["offset"]
     h["rows_v"] = [oy + h["rows_center"] - h["row_spacing"] / 2, oy + h["rows_center"] + h["row_spacing"] / 2]
     h["u0"], h["u1"] = ox + h["first_pin"], ox + h["first_pin"] + (n - 1) * pitch      # first / last pin
-    # Lowest board that keeps the pin tips HDR_TIP_COVER inside the bottom face
-    h["min_standoff"] = round(h["pin_below"] + HDR_TIP_COVER + h["spacer_height"] - d["floor"], 2)
+    # Lowest board that keeps the pin tips tip_cover inside the bottom face
+    h["min_standoff"] = round(h["pin_below"] + h["tip_cover"] + h["spacer_height"] - d["floor"], 2)
     if "standoff_height" not in pcb:
         pcb["standoff_height"] = max(h["min_standoff"], 2)
     h["board_z"] = d["floor"] + pcb["standoff_height"]                                # board underside, world z

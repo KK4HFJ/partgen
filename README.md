@@ -108,7 +108,7 @@ partgen makes two part families so far:
   third part.
   Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the board sits
   on two pads on the floor, one near each end, and the pins hang over two 3 mm slots through the floor, so
-  Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay inside the case,
+  Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay 1 mm inside the case (`tip_cover`),
   and ribs under the lid stop just above them so the board can't lift. Parts that stick past the
   board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
   a wall cut-out), so the board drops straight in from above and the lid closes them.
