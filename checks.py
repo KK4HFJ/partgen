@@ -96,7 +96,10 @@ def design_checks(d):
         else:
             span_u = ix if c["face"] in ("front", "back") else iy
             span_v = iz
-        if u - w / 2 < 1 or u + w / 2 > span_u - 1 or v - h / 2 < 0 or v + h / 2 > span_v:
+        notch = c.get("open_top") and c["face"] != "lid"
+        if notch and d["flush"]:
+            errs.append(f"Cutout '{lab}' is open at the top, but a flush lid can't close it: use lid style on_top")
+        if u - w / 2 < 1 or u + w / 2 > span_u - 1 or v - h / 2 < 0 or (v + h / 2 > span_v and not notch):
             errs.append(f"Cutout '{lab}' runs off its face")
         elif c["face"] != "lid" and d["flush"] and v + h / 2 > d["usable_z"] - (1.2 * (d["ledge"] + 0.2) if d["ledge"] else 0):
             errs.append(f"Cutout '{lab}' reaches up into the flush lid or its ledge: keep its top below "
@@ -108,7 +111,7 @@ def design_checks(d):
         reach = d["boss_reach"]
         if c["face"] != "lid" and (u - w / 2 < reach or u + w / 2 > span_u - reach):
             warns.append(f"Cutout '{lab}' is next to a corner boss - check it doesn't cut into it")
-        if c["face"] != "lid" and w > 10 and v + h / 2 > 0:
+        if c["face"] != "lid" and w > 10 and v + h / 2 > 0 and not notch:
             # bridge over a side opening: FDM bridges well up to ~10-15 mm
             if w > 15:
                 warns.append(f"Cutout '{lab}' is {w} mm wide - top edge is a long bridge, may sag")

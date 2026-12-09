@@ -164,6 +164,10 @@ def _cutout_tool(d, c):
         return Pos(x, y, d["lid_t"] / 2) * tool
 
     z = d["floor"] + v
+    if c.get("open_top"):   # notch: from its bottom edge up through the top of the wall
+        bottom = z - h / 2
+        h = d["oz"] + 1 - bottom
+        z = bottom + h / 2
     if face in ("front", "back"):
         x = -d["ix"] / 2 + u
         y = (-1 if face == "front" else 1) * (d["iy"] / 2 + d["wall"] / 2)

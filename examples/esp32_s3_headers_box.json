@@ -1,12 +1,12 @@
 {
   "name": "esp32_s3_dual_usb_box",
   "family": "enclosure",
-  "intent": "Box for a dual USB-C ESP32-S3 board (56.5 x 28 mm, no mounting holes) held by its pins-down headers; jumpers plug in from under the box. Both USB-C sockets reachable through one opening in the left end; the antenna end stays inside, 3 mm from the wall.",
+  "intent": "Box for a dual USB-C ESP32-S3 board (56.5 x 28 mm, no mounting holes) held by its pins-down headers; jumpers plug in from under the box. The board drops in from above: the two USB-C sockets and the 17.3 mm antenna go down open-top notches in the end walls, and the lid closes them.",
   "params": {
     "inner": {
-      "x": 65.7,
+      "x": 57.0,
       "y": 43,
-      "z": 17
+      "z": 11.8
     },
     "wall": 2.0,
     "floor": 2.0,
@@ -21,14 +21,14 @@
       "y": 28,
       "thickness": 1.6,
       "offset": [
-        0.2,
+        0.25,
         7.5
       ],
       "holes": [],
       "component_height": 3.4,
       "overhang": [
-        0.0,
-        6.0
+        0,
+        0
       ],
       "headers": {
         "pins": 22,
@@ -45,12 +45,13 @@
         "shape": "rect",
         "center": [
           15.95,
-          9.8
+          8.9
         ],
         "size": [
           9.3,
-          3.5
-        ]
+          2.0
+        ],
+        "open_top": true
       },
       {
         "label": "USB-C 2",
@@ -58,12 +59,27 @@
         "shape": "rect",
         "center": [
           27.05,
-          9.8
+          8.9
         ],
         "size": [
           9.3,
-          3.5
-        ]
+          2.0
+        ],
+        "open_top": true
+      },
+      {
+        "label": "antenna",
+        "face": "right",
+        "shape": "rect",
+        "center": [
+          21.5,
+          8.9
+        ],
+        "size": [
+          17.7,
+          2.0
+        ],
+        "open_top": true
       }
     ]
   },

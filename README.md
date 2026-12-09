@@ -109,7 +109,9 @@ partgen makes two part families so far:
   Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the header
   spacers rest on a pad on the floor, the pins drop through two narrow slots that locate the board, and the
   slots widen underneath so Dupont jumpers push up onto the pins from under the box. The pin tips stay
-  inside the case, and ribs under the lid stop just above them so the board can't lift.
+  inside the case, and ribs under the lid stop just above them so the board can't lift. Parts that stick past the
+  board's ends (USB sockets, an antenna) go into **open-top notches** in the end walls (`"open_top": true` on
+  a wall cut-out), so the board drops straight in from above and the lid closes them.
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
   module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
   countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part

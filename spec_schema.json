@@ -242,6 +242,11 @@
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "description": "circle only"
+              },
+              "open_top": {
+                "type": "boolean",
+                "default": false,
+                "description": "Wall cut-outs only: a notch open at the top edge of the wall instead of a closed hole. Its bottom edge is v - height/2; it runs up through the wall top and the lid closes it. Use it for parts that stick past the board's ends into the wall (USB sockets, an antenna), so the board can drop in from above. Needs the lid on top (style on_top)."
               }
             }
           }
@@ -539,7 +544,7 @@
             0,
             0
           ],
-          "description": "How far parts stick out past the board's -X and +X ends (an antenna, USB sockets), in mm. Kept clear of the walls and the corner posts."
+          "description": "How far parts stick out past the board's -X and +X ends (an antenna, USB sockets), in mm. Kept clear of the walls and the corner posts. Leave it 0 for parts that reach into wall openings; those openings are the cut-outs."
         }
       }
     }
