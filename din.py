@@ -4,6 +4,10 @@ As printed: the face that meets the plate is on the bed (z=0), the rail side is 
 A fixed hook catches the upper rail lip (+Y); a latch on two flexible arms catches the lower lip (-Y).
 Fit: hook the top over the rail, press the bottom until it clicks. Release: lever the bottom arm down
 (-Y) with a screwdriver. The arms bend in the print plane, along the layers, so they don't snap off.
+
+Bed grip: the printer always gets a brim, but a slicer brim would fill the latch slot on the first layer.
+So the clip carries its own brim ears instead: thin discs at the corners, placed so that none reaches the
+slot. Snap or cut them off after printing. The slicer brim stays off for this part (slice.NO_BRIM_PARTS).
 """
 from build123d import Box, Cylinder, Pos, Rot, Part, Align
 
@@ -26,6 +30,9 @@ BODY_T = 6.0            # body thickness under the rail
 SCREW = "M3"
 SCREW_SPACING = 24.0    # the two screws, along the rail, centered
 PILOT_DEPTH = 5.0
+EAR_R = 5.0             # brim ears: radius
+EAR_T = 0.4             # brim ears: thickness (2 layers at 0.2 mm)
+EAR_SLOT_GAP = 0.7      # how far the latch-side ears stay from the slot
 
 VIEWS = [("Clip - iso", 30, -60, "din_clip"), ("Clip - end (rail profile)", 0, 0, "din_clip"),
          ("Clip - rail side", 89, -90, "din_clip"), ("Clip - plate side", -89, -90, "din_clip")]
@@ -60,6 +67,13 @@ def build_clip() -> Part:
     clip += catch - ramp
     # ...held to the body only by a short bridge in the middle, so both halves of the bar can flex
     clip += Pos(0, y_bot_wall + SLOT / 2, 0) * Box(2 * ANCHOR, SLOT, T, align=(C, C, MIN))
+
+    # brim ears at the four corners. On the latch side the ears sit further out in -Y so they only touch the
+    # latch bar, never the slot between the bar and the body.
+    y_ear_latch = y_bot_wall - EAR_SLOT_GAP - EAR_R          # ear top edge stays EAR_SLOT_GAP below the slot
+    for sx in (-1, 1):
+        clip += Pos(sx * L / 2, body_hi, 0) * Cylinder(EAR_R, EAR_T, align=(C, C, MIN))
+        clip += Pos(sx * L / 2, y_ear_latch, 0) * Cylinder(EAR_R, EAR_T, align=(C, C, MIN))
 
     # screw pilots from the plate side
     pilot = SCREWS[SCREW]["pilot"]

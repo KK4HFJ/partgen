@@ -55,22 +55,13 @@ def part_of(spec, stl):
 
 
 def brim_mm(spec, extents=None, part=None):
-    """Brim width for one part. 'auto' adds one where a part is likely to lift: tall parts, parts that are
-    tall for their footprint (more leverage on the corners), ASA, which warps, and PLA: this printer's
-    smooth PEI sheet is worn, and PLA parts without a brim have come loose mid-print."""
+    """Brim width for one part: always on. This printer's smooth PEI sheet is worn and parts without a brim
+    have come loose mid-print (the rule here: a brim on every print). Only an explicit print.brim = "off",
+    which the user has to ask for, turns it off."""
     pr = spec.get("print", {})
     if part in NO_BRIM_PARTS:
         return 0
-    mode = pr.get("brim", "auto")
-    if mode in ("on", "off"):
-        return BRIM_MM if mode == "on" else 0
-    material, _ = overrides(spec)
-    if material in ("ASA", "PLA"):
-        return BRIM_MM
-    if not extents:
-        return 0
-    x, y, z = extents
-    return BRIM_MM if z >= 20 or z >= 0.5 * min(x, y) else 0
+    return 0 if pr.get("brim", "auto") == "off" else BRIM_MM
 
 
 def overrides(spec, extents=None, part=None):

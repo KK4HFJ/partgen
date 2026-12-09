@@ -76,8 +76,10 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
      40% cubic;
    - outdoor parts asked for in PLA are printed in PETG, because PLA creeps in sun and heat;
    - supports are always off;
-   - a 5 mm outer brim is always added for PLA and ASA, and for other materials when a part is 20 mm or
-     taller or at least half as tall as its narrowest side. `"brim": "on"` or `"off"` overrides that.
+   - every part gets a 5 mm outer brim, whatever the material: this printer's worn PEI sheet needs it.
+     Only an explicit `"brim": "off"` removes it. The DIN clip is the one exception to the slicer brim: a brim
+     would fill its spring slot, so the clip carries its own brim ears, modelled at the corners clear of the
+     slot, which you snap off after printing.
    The report shows the slicer's time and filament estimates and the exact command used.
 7. **Queueing** (`POST /jobs/{job}/print`) uploads the G-code to OctoPrint. From the chat it never starts a
    print. The service starts one only when explicitly asked for a single part and OctoPrint reports the printer
