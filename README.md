@@ -1,9 +1,17 @@
 # partgen
 
-**Describe a box, get a printed box.** partgen turns a description of an electronics enclosure into a
+**Describe a part, get a printed part.** partgen turns a description of a part for your electronics into a
 checked 3D model, lets you turn it around in your browser, slices it with PrusaSlicer and queues it on
 OctoPrint. An AI agent (Claude, running in n8n) does the talking: it reads your photos and PDF datasheets,
 writes the spec, fixes it when a check fails, and compares the rendered part with what you asked for.
+
+It makes two kinds of part so far:
+
+- **Enclosures**: a box with the board on standoffs, openings for connectors, buttons, LEDs and vents, and a
+  screw-down lid that sits on top of the walls or flush with them.
+- **Mounting plates**: a flat plate carrying one or more boards (a relay module, a PIR sensor, an ESP32...)
+  on the same screw standoffs, fixed to a wall with countersunk screws or snapped onto TS35 DIN rail with a
+  printed clip.
 
 ```
 description, photos, datasheets
