@@ -132,7 +132,7 @@ views, registered in `families.py`.
 | `run.py` | Command line: build one spec and write the results to `out/<name>/`. |
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, the viewer). Bearer-token auth. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
-| `n8n/` | The n8n workflows: the chat web page with the agent, and two helpers. See [n8n/README.md](n8n/README.md). |
+| `n8n/` | The n8n workflows: the chat web page with the agent, two helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
 | `examples/` | An ESP32 DevKit box (lid on top, flush, and on a DIN clip), and a relay + PIR plate with corner holes and with a DIN clip. |
 | `docs/screenshots/` | The images in this README. |
 
@@ -181,6 +181,7 @@ You can get a message on your phone when a print starts, finishes, fails or is c
    20 per 10 minutes.
 
 Alerts only report. They never start, stop, pause or change anything on the printer; that stays with you.
+The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.md#print-alerts-setup).
 
 ## Before you trust a print
 

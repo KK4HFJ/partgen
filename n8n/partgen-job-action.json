@@ -47,7 +47,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.action === 'queue' ? { parts: ['base', 'lid'], start: false } : {}) }}",
+        "jsonBody": "={{ JSON.stringify($json.action === 'queue' ? { start: false } : {}) }}",
         "options": {
           "timeout": 600000,
           "response": {

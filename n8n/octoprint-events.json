@@ -1,0 +1,377 @@
+{
+  "name": "octoprint events",
+  "nodes": [
+    {
+      "name": "OctoPrint event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "octoprint-events",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint events"
+        }
+      },
+      "notes": "Header Auth credential 'octoprint events': header Authorization, value 'Bearer <a long random secret>'. OctoPrint sends the same header (see n8n/README.md)."
+    },
+    {
+      "name": "Read event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// OctoPrint sends only event=<Name> (form-encoded). Everything else comes from the read-only API.\nconst b = $input.first().json.body || {};\nconst ev = String(b.event || '').trim();\nconst known = ['PrintStarted','PrintDone','PrintFailed','PrintCancelled','PrintPaused','PrintResumed','Error'];\nif (!known.includes(ev)) throw new Error('unknown event: ' + ev.slice(0, 40));\nreturn [{ json: { event: ev } }];"
+      }
+    },
+    {
+      "name": "OctoPrint job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://octoprint.example.lan/api/job",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint status (read-only)"
+        }
+      }
+    },
+    {
+      "name": "OctoPrint printer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://octoprint.example.lan/api/printer?exclude=sd,history",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint status (read-only)"
+        }
+      }
+    },
+    {
+      "name": "Slicer estimate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://octoprint.example.lan/downloads/files/local/' + encodeURIComponent(($('OctoPrint job').first().json.job?.file?.path) || 'none') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Range",
+              "value": "bytes=-65536"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "tail"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "octoprint status (read-only)"
+        }
+      }
+    },
+    {
+      "name": "Compose message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev = $('Read event').first().json.event;\nconst job = $('OctoPrint job').first().json || {};\nconst pr = $('OctoPrint printer').first().json || {};\nconst j = job.job || {}, p = job.progress || {};\nconst file = (j.file && (j.file.display || j.file.name)) || 'unknown file';\nconst fmt = s => { if (s == null || s === '' || isNaN(s)) return '?'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + ' h ' + m + ' m' : m + ' m'; };\n// PrusaSlicer writes '; estimated printing time (normal mode) = 2h 37m 12s' near the end of the file.\nlet slicerEst = null;\nconst tail = String(($('Slicer estimate').first().json || {}).tail || '');\nconst mm = tail.match(/estimated printing time \\(normal mode\\)\\s*=\\s*([^\\r\\n]+)/);\nif (mm) { let s = 0; const re = /(\\d+)\\s*([dhms])/g; let x; while ((x = re.exec(mm[1]))) s += Number(x[1]) * ({ d: 86400, h: 3600, m: 60, s: 1 })[x[2]]; if (s > 0) slicerEst = s; }\nconst est = slicerEst != null ? slicerEst : j.estimatedPrintTime;\nconst actual = ev === 'PrintDone' ? (j.lastPrintTime != null ? j.lastPrintTime : p.printTime) : p.printTime;\nconst state = (pr.state && pr.state.text) || job.state || 'unknown';\nconst err = (pr.state && pr.state.error) || job.error || '';\nconst t = pr.temperature || {};\nconst r = v => (v == null || isNaN(v)) ? '?' : Math.round(v);\nconst temps = t.tool0 ? 'nozzle ' + r(t.tool0.actual) + '/' + r(t.tool0.target) + ' C, bed ' + r(t.bed && t.bed.actual) + '/' + r(t.bed && t.bed.target) + ' C' : '';\nconst pct = p.completion != null ? Math.round(p.completion) + '%' : '?';\nlet text;\nswitch (ev) {\n  case 'PrintStarted': text = '▶️ PrintStarted: ' + file + ' (estimate ' + fmt(est) + ').'; break;\n  case 'PrintDone': text = '✅ PrintDone: ' + file + ', ' + fmt(actual) + ' (estimate ' + fmt(est) + '). Bed is ready to clear.'; break;\n  case 'PrintPaused': text = '⏸️ PrintPaused: ' + file + ' at ' + pct + '. ' + temps; break;\n  case 'PrintResumed': text = '▶️ PrintResumed: ' + file + ' at ' + pct + '.'; break;\n  case 'PrintCancelled': text = '⏹️ PrintCancelled: ' + file + ' at ' + pct + ' after ' + fmt(p.printTime) + '.'; break;\n  case 'PrintFailed': text = '🚨🚨 PRINT FAILED: ' + file + ' at ' + pct + ' after ' + fmt(p.printTime) + '. State: ' + state + (err ? '. Error: ' + err : '') + (temps ? '. ' + temps : '') + '. Check the printer.'; break;\n  default: text = '🚨🚨 PRINTER ERROR. State: ' + state + (err ? '. Error: ' + err : '') + (temps ? '. ' + temps : '') + '. Check the printer.';\n}\nconst fil = j.filament && j.filament.tool0 && j.filament.tool0.length;\nconst n = v => (v == null || v === '' || isNaN(v)) ? '' : String(Math.round(v));\nreturn [{ json: { text, finished: ['PrintDone','PrintFailed','PrintCancelled'].includes(ev), file, result: ev, actual_s: n(actual), estimate_s: n(est), filament_mm: n(fil) } }];"
+      }
+    },
+    {
+      "name": "Send message",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "send message"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "text": "={{ $json.text }}",
+            "from": "octoprint",
+            "silent": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "silent",
+              "displayName": "silent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Finished job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Compose message').first().json.finished }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "name": "Ensure print history",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS print_history (id bigserial PRIMARY KEY, finished_at timestamptz NOT NULL DEFAULT now(), file text, result text NOT NULL, actual_s int, estimate_s int, filament_mm int);",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      }
+    },
+    {
+      "name": "Add history row",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO print_history (file, result, actual_s, estimate_s, filament_mm) VALUES ($1, $2, NULLIF($3,'')::int, NULLIF($4,'')::int, NULLIF($5,'')::int);",
+        "options": {
+          "queryReplacement": "={{ [ $('Compose message').first().json.file, $('Compose message').first().json.result, $('Compose message').first().json.actual_s, $('Compose message').first().json.estimate_s, $('Compose message').first().json.filament_mm ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "partgen chat memory"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Read event": {
+      "main": [
+        [
+          {
+            "node": "OctoPrint job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OctoPrint job": {
+      "main": [
+        [
+          {
+            "node": "OctoPrint printer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose message": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Finished job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finished job?": {
+      "main": [
+        [
+          {
+            "node": "Ensure print history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure print history": {
+      "main": [
+        [
+          {
+            "node": "Add history row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OctoPrint event": {
+      "main": [
+        [
+          {
+            "node": "Read event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OctoPrint printer": {
+      "main": [
+        [
+          {
+            "node": "Slicer estimate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slicer estimate": {
+      "main": [
+        [
+          {
+            "node": "Compose message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}
