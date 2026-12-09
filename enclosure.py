@@ -102,7 +102,7 @@ def _resolve_headers(d, pcb):
     taper = 1.2 * (HDR_JUMPER - HDR_SLOT) / 2                                        # a bit steeper than 45 deg
     h["jumper_top"] = h["pad_top"] - HDR_LIP - taper
     h["engage"] = round(h["jumper_top"] - h["tip_z"], 2)                             # pin length a jumper gets
-    h["jumper_len"] = round(n * pitch + 0.12, 2)      # one housing per pin, side by side (22 pins: 56.0 mm)
+    h["jumper_len"] = round(n * pitch + 0.62, 2)      # housings side by side + 0.6 mm wriggle room (22 pins: 56.5 mm)
     return h
 
 
