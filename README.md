@@ -174,12 +174,13 @@ views, registered in `families.py`.
 | `slice.py` | PrusaSlicer CLI wrapper. Maps intent (strength, outdoor) to a short whitelist of overrides; everything else comes from your exported profiles. |
 | `send.py` | OctoPrint upload, with a check that the printer is idle before anything starts. |
 | `run.py` | Command line: build one spec and write the results to `out/<name>/`. |
+| `together.py` | Command line: put the parts of one job on the same print (`--gap` sets the space between the brims, `--queue` uploads it to OctoPrint without starting it). |
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, `/uploads`, the viewer). Bearer-token auth. `service/uploads.py` stores the chat's photos (upright, shrunk) and PDFs per chat session. |
 | `tests/` | `test_uploads.py`: the chat upload store (EXIF rotation, size, PDFs, one chat can't read another's files). Run `python tests/test_uploads.py`. `test_measure.py`: good parts pass the measuring, and planted faults are caught. |
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, not yet test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `docs/screenshots/` | The images in this README. |
 
@@ -245,9 +246,10 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
     off-center pin rows, which this version fixes (`first_pin`, pegs), and the fixed box hasn't been
     reprinted yet.
   - The snug DevKit box (`examples/esp32_devkit_snug_box.json`: plug lid, snap, button presses, tower vent)
-    was printed once: the board, pegs, jumper slots and USB opening fit. The lid stood about 0.2 mm open at the
-    antenna end, because its tubes touched the board, and one snap ridge was off its tab. Both are fixed in this
-    version, which **hasn't been reprinted yet**. Print the base and the lid: the old ones don't mate with it.
+    was printed and fitted twice. On the first print the lid stood about 0.2 mm open at the antenna end, because
+    its tubes touched the board, and one snap ridge was off its tab. On the second (24 Dec 2026) the lid closes
+    flat, both sides snap with the same force, and the EN and BOOT presses click and spring back. A base and a lid
+    from before that date don't mate with newer ones.
   - The relay + PIR plate is an illustration: its board sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for

@@ -94,7 +94,7 @@ README.md has the full file table. In short:
   end-to-end chat check (a photo, then two text turns). Run both after any change to uploads or the chat page.
 - `n8n/`: sanitized workflow exports.
 - `examples/`: specs. `esp32_s3_headers_box.json` is from a measured, test-printed board. The DevKit specs
-  are from one measured DevKit (the snug box is not test-printed yet). The relay + PIR plates are
+  are from one measured DevKit (the snug box is test-printed and fits). The relay + PIR plates are
   illustrations with placeholder dimensions.
 
 ## Making a change
