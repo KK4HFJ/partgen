@@ -182,6 +182,7 @@ views, registered in `families.py`.
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
 | `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
+| `CHANGELOG.md` | What changed in each version. |
 | `docs/screenshots/` | The images in this README. |
 
 ## Set it up with an AI agent

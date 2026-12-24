@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to partgen. Dates are when the version was tagged.
+
+## 1.1.0 (2026-12-24)
+
+partgen now measures the finished part before it slices it.
+
+### New
+
+- **Finished parts are measured against the spec.** `expect.py` works out every size from the spec on its own,
+  and `measure.py` slices up the exported STL and measures it. For a box, it also puts the lid on with the board
+  inside and looks for parts that overlap. A part that doesn't match never reaches the slicer.
+- **`together.py` puts a job's parts on one plate.** `--gap` sets the space between the brims, and `--queue`
+  uploads the result to OctoPrint. It never starts a print.
+- `tests/test_measure.py` builds 18 good parts that must pass and 22 with a planted mistake that must be caught.
+- New package: manifold3d. Run `pip install -r requirements.txt` again after you update, and restart the service.
+
+### Fixed
+
+- **The snug box lid closes flat.** Two tubes in the lid touched the board and held it about 0.2 mm open at the
+  antenna end.
+- **Both sides of the snug box snap.** One snap ridge was 16 mm off center, so its tab couldn't bend.
+- Flush boxes no longer have sealed hollow pockets in their corners.
+- The spec's description now says which way positions run on the left and back walls.
+
+If you printed the snug DevKit box with 1.0.0, print the base and the lid again. Old and new parts don't fit each
+other. The new box has been printed and fitted.
+
+## 1.0.0 (2026-12-09)
+
+First release. Describe a part in chat, and get a checked, sliced print queued on OctoPrint.
+
+- **Enclosures:** the board on standoffs or pegs, wall and lid cut-outs, and a lid that screws on top, sits flush or
+  plugs in with snap tabs. Boards with pins-down headers get jumper slots through the floor. Optional DIN rail clip.
+- **Mounting plates:** any number of boards on standoffs, with corner holes, the DIN clip or both.
+- **Lid extras:** button presses and a radio tower vent.
+- **Chat:** photos and PDF datasheets are kept with the chat. The agent asks for measurements instead of guessing.
+- **Checks:** schema, design rules, watertight mesh, overhangs and print volume.
