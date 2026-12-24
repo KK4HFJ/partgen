@@ -20,7 +20,7 @@ It makes two kinds of part so far:
 description, photos, datasheets
         |   (n8n chat page + Claude)
         v
-   spec.json --> build123d model --> design + mesh checks --> 3D viewer + preview PNG
+   spec.json --> build123d model --> checks + measuring  --> 3D viewer + preview PNG
         |                                                          |
         |               (you look, rotate, ask for changes)  <-----+
         v
@@ -89,6 +89,12 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
      15 mm (a long bridge that may sag), or a wall under 1.6 mm;
    - mesh: watertight, consistent winding, volume, bounding box and the area of downward faces steeper than
      45° (overhangs).
+   - Then the finished STLs are **measured against the spec** ([`measure.py`](measure.py)): every hole, slot,
+     notch, standoff, peg and snap ridge, plus the overall and inside size. The expected numbers come from
+     [`expect.py`](expect.py), a second reading of the spec that shares no code with the geometry, so a fault in
+     the CAD code can't hide itself. Last, the lid is put on the box with the bare board inside, to look for
+     parts that overlap or a lid that rests on the board. A mismatch stops the job before slicing; a tight fit
+     is a warning; anything it can't measure is listed in `report.json`.
 5. **You and the AI look at it.** The build renders a 4-view preview PNG. A separate n8n workflow gives that
    image and your original request to Claude vision, which answers MATCH or MISMATCH with a list of problems.
    You get a link to an interactive three.js viewer (orbit, exploded view, section cut) to check it yourself,
@@ -136,7 +142,7 @@ partgen makes two part families so far:
   holes keeps its screws: its standoffs are made tall enough for the pins, and the jumper slots are added
   under the pin rows. Where a hole sits close to the end of a pin row (a 30-pin ESP32 DevKit at its antenna
   end) a screw standoff would block the last jumper; `headers.hold: "pegs"` drops the board onto thin pegs
-  through its holes instead, on posts trimmed clear of the slots, and tubes under the lid press on the board
+  through its holes instead, on posts trimmed clear of the slots, and tubes under the lid end just above the board
   round each hole (`examples/esp32_devkit_headers_box.json`). Measure `first_pin` (many boards don't have
   their rows centered, and a build without it warns); `slot_length` makes the slots longer than the row of
   jumper housings. Parts that stick past the
@@ -163,12 +169,13 @@ views, registered in `families.py`.
 | `icons.py` | Vent shapes for lids: `radio_tower`, the KK4HFJ radio tower icon, drawn as open strokes so nothing drops out of the lid. |
 | `plate.py`, `din.py` | Family `plate`: a mounting plate with board standoffs, corner holes and an optional TS35 DIN-rail clip, plus its checks. |
 | `checks.py` | Schema validation, design rules (PCB fit, boss collisions, lid clearance, cut-outs on their faces, bridge length) and mesh checks (watertight, overhang area). |
+| `measure.py`, `expect.py` | Measures the finished STLs against the spec, and checks that lid, box and board go together. `python measure.py jobs/<job> --show` prints every measurement of a job. |
 | `render.py`, `preview_html.py`, `preview_template.html` | The 4-view preview PNG (for the vision check) and the interactive 3D viewer (three.js: orbit, exploded view, section cut). |
 | `slice.py` | PrusaSlicer CLI wrapper. Maps intent (strength, outdoor) to a short whitelist of overrides; everything else comes from your exported profiles. |
 | `send.py` | OctoPrint upload, with a check that the printer is idle before anything starts. |
 | `run.py` | Command line: build one spec and write the results to `out/<name>/`. |
 | `service/` | FastAPI service that n8n calls (`/schema`, `/build`, `/jobs/{job}/slice`, `/jobs/{job}/print`, `/uploads`, the viewer). Bearer-token auth. `service/uploads.py` stores the chat's photos (upright, shrunk) and PDFs per chat session. |
-| `tests/` | `test_uploads.py`: the chat upload store (EXIF rotation, size, PDFs, one chat can't read another's files). Run `python tests/test_uploads.py`. |
+| `tests/` | `test_uploads.py`: the chat upload store (EXIF rotation, size, PDFs, one chat can't read another's files). Run `python tests/test_uploads.py`. `test_measure.py`: good parts pass the measuring, and planted faults are caught. |
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
@@ -238,7 +245,9 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
     off-center pin rows, which this version fixes (`first_pin`, pegs), and the fixed box hasn't been
     reprinted yet.
   - The snug DevKit box (`examples/esp32_devkit_snug_box.json`: plug lid, snap, button presses, tower vent)
-    is **not test-printed yet**. Its fits (`lip_fit`, `snap_catch`, board clearance) are starting values.
+    was printed once: the board, pegs, jumper slots and USB opening fit. The lid stood about 0.2 mm open at the
+    antenna end, because its tubes touched the board, and one snap ridge was off its tab. Both are fixed in this
+    version, which **hasn't been reprinted yet**. Print the base and the lid: the old ones don't mate with it.
   - The relay + PIR plate is an illustration: its board sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for

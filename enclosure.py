@@ -85,7 +85,7 @@ def resolve(spec: dict) -> dict:
     # The lid carries keeper ribs over the pin rows: it then prints inside-face-up (outside face on the bed)
     # (not needed when the board is also screwed down through its own holes)
     d["lid_ribs"] = _lid_ribs(d) if d["hdr"] and not d["hdr"]["screwed"] else []
-    # Board on pegs: tubes hang from the lid and press on the board round each hole (the peg tip goes up inside)
+    # Board on pegs: tubes hang from the lid over the board round each hole (the peg tip goes up inside)
     d["lid_tubes"] = _lid_tubes(d) if d["hdr"] and d["hdr"]["pegs"] else []
     return d
 
@@ -98,7 +98,8 @@ KEEPER_W = 2.0
 PEG_FIT = 0.3          # peg diameter = the board's hole screw size minus this (the holes take that screw)
 PEG_ABOVE = 1.0        # peg stands this far above the board's top face
 PEG_POST_R = 3.0       # post under each peg, before it is trimmed clear of the jumper housings
-TUBE_R = 2.6           # lid tube pressing on the board round a hole (trimmed clear of the pin rows like the posts)
+TUBE_R = 2.6           # lid tube over the board round a hole (trimmed clear of the pin rows like the posts)
+TUBE_GAP = 0.4         # tube end to the board's top: with none, a printed lid stood 0.2 mm open (24 Dec 2026)
 SNAP_SLIT = 1.0        # slits each side of a snap tab
 SNAP_GROOVE_CLR = 0.15 # groove in the wall: this much bigger than the ridge all round
 SNAP_SLOPE = 1.25      # ridge/groove faces rise 1.25 per 1 out: about 51 degrees, clearly printable
@@ -169,6 +170,8 @@ def _snap_prism(length, y_face, out, z_mid, e):
     longer in Y gets everything rotated by 90 degrees by the caller.)"""
     h = e * SNAP_SLOPE
     pts = [(y_face - out * 0.02, z_mid - h), (y_face + out * e, z_mid), (y_face - out * 0.02, z_mid + h)]
+    if out < 0:     # mirrored points run the other way round, and then extrude() goes toward -X: keep one direction
+        pts.reverse()
     return extrude(Plane.YZ.offset(-length / 2) * Polygon(*pts, align=None), length)
 
 
@@ -196,7 +199,7 @@ def _lid_tubes(d):
         u, v = ox + hx, oy + hy
         hit = any(_btn_box_hit(c, u, v, TUBE_R + 0.5) for c in d["cutouts"] if c["shape"] == "button")
         if not hit:
-            out.append({"u": u, "v": v, "z0": d["hdr"]["board_top"]})
+            out.append({"u": u, "v": v, "z0": d["hdr"]["board_top"] + TUBE_GAP})
     return out
 
 
@@ -373,6 +376,9 @@ def build_base(d) -> Part:
             bw, bh = wx - abs(x), wy - abs(y)
             base += Pos(sx * (abs(x) + bw / 2), y, d["floor"]) * Box(bw, 2 * d["boss_r"], boss_h, align=(C, C, MIN))
             base += Pos(x, sy * (abs(y) + bh / 2), d["floor"]) * Box(2 * d["boss_r"], bh, boss_h, align=(C, C, MIN))
+            # and the corner between them, or a sealed hollow is left there (kept inside the box's round corner)
+            base += (Pos(sx * (abs(x) + bw / 2), sy * (abs(y) + bh / 2), d["floor"]) * Box(bw, bh, boss_h, align=(C, C, MIN))
+                     & extrude(RectangleRounded(d["ox"], d["oy"], d["r"]), d["oz"]))
         base += _ledge(d)
     for x, y in d["bosses"]:
         depth = min(PILOT_DEPTH, boss_h)
@@ -470,8 +476,9 @@ def build_lid(d) -> Part:
             if length > 0:
                 lid += nub
     if d["lid_tubes"]:
-        # tubes from the lid's inside face (z=0) down to the board's top face, bored for the peg tips, and
+        # tubes from the lid's inside face (z=0) down to TUBE_GAP above the board, bored for the peg tips, and
         # trimmed flat where they would come over the pin rows (same keep-out as the posts under the board)
+        # or closer to the walls than the lid's lip (or the clearance)
         depth = d["lid_seat"] - d["lid_tubes"][0]["z0"]
         bore = peg_d(d["pcb"]) / 2 + TUBE_BORE_FIT
         tubes = None
@@ -481,6 +488,9 @@ def build_lid(d) -> Part:
             tb -= Pos(x, y, -depth - 0.01) * Cylinder(bore, PEG_ABOVE + 0.5 + 0.01, align=(C, C, MIN))
             tubes = tb if tubes is None else tubes + tb
         tubes -= _keepout_prisms(d, -depth - 1, depth + 1)
+        c = d["lip_fit"] if d["plug"] else d["clr"]
+        tubes &= Pos(0, 0, -depth - 1) * extrude(
+            RectangleRounded(d["ix"] - 2 * c, d["iy"] - 2 * c, max(d["ri"] - c, 0.3)), depth + 2)
         lid += tubes
     if d["lid_ribs"] or d["lid_tubes"] or d["plug"] or any(c["shape"] == "button" for c in d["cutouts"]):
         # print it outside face down so the ribs / tubes stand up: flip about X and lift onto the bed

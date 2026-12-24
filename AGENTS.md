@@ -79,6 +79,9 @@ README.md has the full file table. In short:
   `build_base()`, `build_lid()`, `views()` and `assembly()` do the rest.
 - `plate.py`, `din.py`: the plate family and the DIN-rail clip.
 - `checks.py`: schema validation, design rules and mesh checks.
+- `measure.py`, `expect.py`: measure the finished STLs against the spec, and check that the parts go together.
+  `expect.py` works out every size from the spec on its own. Never import derived numbers from the geometry
+  code into it: it can only catch a fault it doesn't share.
 - `slice.py`: PrusaSlicer wrapper. Brim rules (`BRIM_MM`, `NO_BRIM_PARTS`) and the override whitelist live
   here.
 - `send.py`: OctoPrint upload and read-only status.
@@ -105,9 +108,11 @@ Typical order for a new feature in a family:
    Cut-outs use face coordinates: `u` along the face, `v` up from the inside floor.
 4. **Checks:** add design checks for the ways it can go wrong. An **error** means the part can't work. A
    **warning** means it might print badly, or needs the user's attention.
-5. **Preview and viewer:** make sure the feature shows in `views()` and `assembly()`.
-6. **Example:** add or update a spec in `examples/` that uses the feature.
-7. **Docs:** update README.md, and the chat agent's system message in the n8n chat page if the agent must
+5. **Expected sizes:** work the new feature out again in `expect.py`, from the spec, and add a planted fault for
+   it to `tests/test_measure.py`. If it can't be measured, add it to `not_measured` so the report says so.
+6. **Preview and viewer:** make sure the feature shows in `views()` and `assembly()`.
+7. **Example:** add or update a spec in `examples/` that uses the feature.
+8. **Docs:** update README.md, and the chat agent's system message in the n8n chat page if the agent must
    know about it.
 
 A new part family means a new module with `build`, `design_checks`, `views` and `assembly`, an entry in
@@ -122,6 +127,8 @@ for f in examples/*.json; do .venv/bin/python run.py "$f" | .venv/bin/python -c 
 ```
 
 - Every example must report `ok: true`, and every part must be watertight.
+- `python tests/test_measure.py` must pass. If a measurement fails, find out which side is wrong: don't change
+  `expect.py` just to make it agree with the geometry.
 - Overhang area must not grow without a reason you can explain.
 - Look at the preview PNG or the 3D viewer for the part you changed. Use the section cut for wall and
   clearance changes.

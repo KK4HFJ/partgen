@@ -1,4 +1,4 @@
-"""spec -> validate -> geometry -> STL/STEP -> checks -> previews.  Slicing and printing are separate steps.
+"""spec -> validate -> geometry -> STL/STEP -> checks -> measure the STL -> previews.  Slicing and printing are separate steps.
 
 CLI:     python run.py examples/esp32_devkit_box.json [outdir]
 Library: run_spec(spec_dict, outdir) -> report dict with ok / stage / errors / warnings
@@ -8,7 +8,7 @@ from pathlib import Path
 import jsonschema
 from build123d import export_stl, export_step
 
-import checks, families, slice as slicer
+import checks, families, measure, slice as slicer
 from render import render
 from preview_html import write_preview
 
@@ -53,6 +53,20 @@ def run_spec(spec: dict, outdir) -> dict:
         report["parts"][part_name] = {**m, "brim_mm": slicer.brim_mm(spec, m["bbox_mm"], part_name),
                                       "slice_cmd": slicer.command_str(spec, stl.name, stl.with_suffix('.gcode').name, m["bbox_mm"])}
         stls[part_name] = stl
+
+    # 5. Measure the finished STLs against the spec, without using any number from the geometry code.
+    try:
+        measured, errs, warns = measure.report(spec, stls)
+    except Exception as e:  # a fault in the measuring must not look like a pass, or stop a good part
+        report["warnings"].append(f"The finished parts were NOT measured against the spec: {type(e).__name__}: {e}")
+    else:
+        for part_name, m in measured.items():
+            report["parts"][part_name]["measured"] = m
+        report["warnings"] += warns
+        if errs:
+            report["ok"] = False
+            report["stage"] = "mesh" if report["errors"] else "measure"
+            report["errors"] += errs
 
     report["material"], report["overrides"] = slicer.overrides(spec)
     report["family"] = spec["family"]

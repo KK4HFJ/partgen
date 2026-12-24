@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "partgen/spec",
   "title": "Part spec (LLM output -> geometry input)",
-  "description": "The LLM's only job is to emit one of these. Everything downstream is deterministic. All lengths in mm. family picks the part type and the shape of params: 'enclosure' is a box with a screw-down lid; 'plate' is a flat mounting plate with board standoffs (the box's floor without walls or lid). Enclosure face coordinates: u/v are measured from the cavity's lower-left corner as seen looking at that face from outside (front/back: u along X from the -X inner wall; left/right: u along Y from the -Y inner wall; v = height above the inside floor). Lid: u along X, v along Y, from the cavity's -X/-Y inner corner. Plate coordinates: from the plate's -X/-Y corner, X along the plate's length.",
+  "description": "The LLM's only job is to emit one of these. Everything downstream is deterministic. All lengths in mm. family picks the part type and the shape of params: 'enclosure' is a box with a screw-down lid; 'plate' is a flat mounting plate with board standoffs (the box's floor without walls or lid). Enclosure face coordinates: front is the -Y wall, back +Y, left -X, right +X. front/back: u along X from the -X inner wall; left/right: u along Y from the -Y inner wall; v = height above the inside floor. So looking at a wall from outside, u runs left to right on front and right, but right to left on back and left: a distance the user measured there from the left-hand end must be turned round (u = inside length of that wall minus the distance). Lid: u along X, v along Y, from the cavity's -X/-Y inner corner. Plate coordinates: from the plate's -X/-Y corner, X along the plate's length.",
   "type": "object",
   "required": [
     "family",
@@ -630,7 +630,7 @@
                 "pegs"
               ],
               "default": "screws",
-              "description": "How a header board WITH mounting holes is held. 'screws': screwed to standoffs raised for the pins. 'pegs': the board drops onto thin pegs through its holes (peg = hole screw size minus 0.3 mm) on posts trimmed clear of the jumper slots, and four tubes under the lid press on the board round the holes (the peg tips go up inside them) so it can't lift. Use 'pegs' when a hole sits close to the end of a pin row (e.g. a 30-pin ESP32 DevKit at the antenna end), where a screw standoff would block the last jumper."
+              "description": "How a header board WITH mounting holes is held. 'screws': screwed to standoffs raised for the pins. 'pegs': the board drops onto thin pegs through its holes (peg = hole screw size minus 0.3 mm) on posts trimmed clear of the jumper slots, and four tubes under the lid end 0.4 mm above the board round the holes (the peg tips go up inside them) so it can't lift. Use 'pegs' when a hole sits close to the end of a pin row (e.g. a 30-pin ESP32 DevKit at the antenna end), where a screw standoff would block the last jumper."
             }
           }
         },
