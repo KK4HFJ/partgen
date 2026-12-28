@@ -2,7 +2,10 @@
 
 All notable changes to partgen. Dates are when the version was tagged.
 
-## Unreleased
+## 1.2.0 (2026-12-28)
+
+A third kind of part: a clip that snaps onto a flat bar. There are no new packages. After you update, restart the
+service.
 
 ### New
 
