@@ -14,6 +14,11 @@ All notable changes to partgen. Dates are when the version was tagged.
 - The bar clip carries its own one-layer brim, clear of the slot. Trim it off before you fit the clip.
 - `tests/test_measure.py` also builds good bar clips, and faulty ones that must be caught.
 
+### Changed
+
+- The chat page always asks which material to print in, and asks what is loaded in the printer before every slice. It no
+  longer picks the material itself. If you already use the page, import it again or copy the new instructions over.
+
 ## 1.1.0 (2026-12-24)
 
 partgen now measures the finished part before it slices it.
