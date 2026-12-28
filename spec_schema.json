@@ -253,7 +253,7 @@
                 4
               ],
               "default": 2,
-              "description": "plug lids with snap: 2 = the two long sides click in. 4 = the short sides click in too, for a lid that must stay shut all the way round; use it with lip_depth 2.8 and a pry_slot (test-printed that way in PLA on a 51 x 27 mm opening: snug, flush, opens with a small screwdriver). A side where an open-top notch or a button cuts the lip away gets no snap."
+              "description": "plug lids with snap: 2 = the two long sides click in. 4 = the short sides click in too, for a lid that must stay shut all the way round; use it with lip_depth 2.8 and a pry_slot (test-printed that way in PLA on a 51 x 27 mm opening: the fit was perfect and the lid sits flush). A side where an open-top notch or a button cuts the lip away gets no snap."
             },
             "snap_short_length": {
               "type": "number",

@@ -270,8 +270,8 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
     flat, both sides snap with the same force, and the EN and BOOT presses click and spring back. A base and a lid
     from before that date don't mate with newer ones.
   - The four-sided snap lid (`examples/snap_lid_fit_test.json`): the same lip, ridges, grooves and pry slot were printed in
-    PLA on a one-off case with the same 50.8 x 27.1 mm opening (28 Dec 2026). The lid sits flush and clicks in on all
-    sides, and the slot opens it. partgen's own version of it hasn't been printed yet, and neither have other sizes, PETG or ASA.
+    PLA on a one-off case with the same 50.8 x 27.1 mm opening (28 Dec 2026). The fit was perfect, the lid
+    sits flush, and it would be hard to take off without the slot. partgen's own version of it hasn't been printed yet, and neither have other sizes, PETG or ASA.
   - The relay + PIR plate is an illustration: its board sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for

@@ -1,7 +1,7 @@
 {
   "family": "enclosure",
   "name": "snap_lid_fit_test",
-  "intent": "Fit test for a lid that snaps in on all four sides, with a pry slot: a short ring-like box and its lid. The opening, lip, ridges and slot are the ones test-printed in PLA on 28 Dec 2026 (the lid sits flush, clicks in on all sides and opens at the slot). Print this first with a new filament or printer, then tune lip_fit and the catches.",
+  "intent": "Fit test for a lid that snaps in on all four sides, with a pry slot: a short ring-like box and its lid. The opening, lip, ridges and slot are the ones test-printed in PLA on 28 Dec 2026 (the fit was perfect and the lid sits flush). Print this first with a new filament or printer, then tune lip_fit and the catches.",
   "params": {
     "inner": {
       "x": 50.8,
