@@ -37,6 +37,7 @@ def resolve(spec: dict) -> dict:
         "plug": p.get("lid", {}).get("style", "on_top") == "plug",
         "pcb": p.get("pcb"), "cutouts": p.get("cutouts", []),
         "din": p.get("mount", {}).get("type", "none") == "din",
+        "bar": None,
     }
     d["ox"], d["oy"] = d["ix"] + 2 * d["wall"], d["iy"] + 2 * d["wall"]
     d["oz"] = d["floor"] + d["iz"]
@@ -70,9 +71,11 @@ def resolve(spec: dict) -> dict:
         d["snap_len"] = lid.get("snap_length", round(max(d["ix"], d["iy"]) / 3, 1))
         d["snap_catch"] = lid.get("snap_catch", 0.4)
         d["snap_along_x"] = d["ix"] >= d["iy"]
-    import din   # here, not at the top: din imports SCREWS from this module
-    # DIN clip screws through the floor, world XY (box center = 0,0); cavity coords for the checks
-    d["din_holes"] = din.plate_holes() if d["din"] else []
+    import bar_clip, din   # here, not at the top: they import SCREWS from this module
+    if p.get("mount", {}).get("type", "none") == "bar_clip":
+        d["bar"] = bar_clip.mount_clip(p["mount"]["bar"])
+    # DIN clip or bar clip screws through the floor, world XY (box center = 0,0); cavity coords for the checks
+    d["din_holes"] = din.plate_holes() if d["din"] else bar_clip.plate_holes() if d["bar"] else []
     d["din_screw"] = SCREWS[din.SCREW]
     d["hdr"] = None
     if d["pcb"]:
@@ -401,7 +404,7 @@ def build_base(d) -> Part:
             base -= Pos(x, y, d["floor"] + pcb["standoff_height"]) * Cylinder(
                 s["pilot"] / 2, pcb["standoff_height"], align=(C, C, MAX))
 
-    # DIN clip screws: through the floor, countersunk from the inside so the heads sit flush with the floor
+    # DIN clip or bar clip screws: through the floor, countersunk from the inside so the heads sit flush with the floor
     ds = d["din_screw"]
     for x, y in d["din_holes"]:
         base -= Pos(x, y, 0) * Cylinder(ds["clear"] / 2, d["floor"], align=(C, C, MIN))
@@ -504,6 +507,9 @@ def build(spec: dict):
     if d["din"]:
         import din
         parts["din_clip"] = din.build_clip()
+    if d["bar"]:
+        import bar_clip
+        parts["bar_clip"] = bar_clip.build_clip(d["bar"])
     return d, parts
 
 
@@ -512,6 +518,9 @@ VIEWS = [("Base - iso", 30, -60, "base"), ("Base - from left", 15, 180, "base"),
 
 
 def views(d):
+    if d["bar"]:
+        import bar_clip
+        return [VIEWS[0], VIEWS[2], VIEWS[3], bar_clip.END_VIEW]
     if not d["din"]:
         return VIEWS
     return [VIEWS[0], VIEWS[2], VIEWS[3], ("DIN clip - end (rail profile)", 0, 0, "din_clip")]
@@ -519,9 +528,11 @@ def views(d):
 
 def assembly(d):
     """Where each part sits in the viewer's assembled and exploded views (the lid is printed as it's fitted)."""
+    import bar_clip
     return {"base": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]},
             "lid": ({"assembled": [0, 0, d["lid_seat"] + d["lid_t"]], "exploded": [0, 0, d["oz"] + 30 + d["lid_t"]],
                      "rot": [180, 0, 0]} if d["lid_ribs"] or d["lid_tubes"] or d["plug"] or any(
                          c["shape"] == "button" for c in d["cutouts"]) else
                     {"assembled": [0, 0, d["lid_seat"]], "exploded": [0, 0, d["oz"] + 30]}),
-            **({"din_clip": {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}} if d["din"] else {})}
+            **({"din_clip": {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}} if d["din"] else {}),
+            **({"bar_clip": bar_clip.under(d["bar"])} if d["bar"] else {})}

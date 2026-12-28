@@ -1,0 +1,15 @@
+{
+  "family": "bar_clip",
+  "name": "bar_clip_fit_test",
+  "intent": "Fit test: a plain 8 mm wide clip for the top crossbar of a Prusa MK3S+ frame, measured at 6.4 x 40.2 mm. Printed in PLA: it snaps on solidly with no play and comes off only on purpose. Print this before anything bigger that uses the clip.",
+  "params": {
+    "bar": {
+      "thickness": 6.4,
+      "height": 40.2
+    }
+  },
+  "print": {
+    "material": "PLA",
+    "strength": "strong"
+  }
+}

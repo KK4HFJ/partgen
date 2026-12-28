@@ -43,9 +43,9 @@ def part_extents(stl):
     return [float(v) for v in trimesh.load(stl).extents]
 
 
-# Parts that must never get a brim: the DIN clip's spring slot opens to the outside, and a brim would fill
-# it and weld the latch to the body.
-NO_BRIM_PARTS = {"din_clip"}
+# Parts that must never get a slicer brim, because it would fill a slot that opens to the outside: the DIN clip's
+# spring slot, and the bar clip's slot for the bar. Both clips have their own brim in the model.
+NO_BRIM_PARTS = {"din_clip", "bar_clip"}
 
 
 def part_of(spec, stl):

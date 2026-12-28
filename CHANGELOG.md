@@ -2,6 +2,18 @@
 
 All notable changes to partgen. Dates are when the version was tagged.
 
+## Unreleased
+
+### New
+
+- **Bar clip family.** A clip that snaps onto a flat bar, such as the top crossbar of a Prusa MK3S+ frame, without
+  screws into the bar. Plain, or carrying a small two-hole board such as a vibration sensor. Give it the bar's measured
+  thickness and height. The snap is test-printed in PLA on a 6.4 x 40.2 mm bar.
+- **Boxes and plates can hang on a bar.** `mount.type: "bar_clip"` adds the clip as a separate part, held by the same two
+  M3 screws as the DIN clip.
+- The bar clip carries its own one-layer brim, clear of the slot. Trim it off before you fit the clip.
+- `tests/test_measure.py` also builds good bar clips, and faulty ones that must be caught.
+
 ## 1.1.0 (2026-12-24)
 
 partgen now measures the finished part before it slices it.

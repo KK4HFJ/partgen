@@ -6,13 +6,15 @@ checks, slicing, queueing) doesn't know which family it's handling.
 """
 from types import SimpleNamespace
 
-import checks, enclosure, plate
+import bar_clip, checks, enclosure, plate
 
 FAMILIES = {
     "enclosure": SimpleNamespace(build=enclosure.build, design_checks=checks.design_checks,
                                  views=enclosure.views, assembly=enclosure.assembly),
     "plate": SimpleNamespace(build=plate.build, design_checks=plate.design_checks,
                              views=plate.views, assembly=plate.assembly),
+    "bar_clip": SimpleNamespace(build=bar_clip.build, design_checks=bar_clip.design_checks,
+                                views=bar_clip.views, assembly=bar_clip.assembly),
 }
 
 

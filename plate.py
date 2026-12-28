@@ -1,12 +1,12 @@
 """Flat mounting plate: the enclosure's floor without walls or lid, with screw standoffs for one or more boards.
 
 Origin: center of the plate, underside at z=0. Prints top-up, no supports, and the underside stays flat
-(standoff pilot holes are blind), so the plate can sit on a wall, a panel or a DIN-rail clip.
+(standoff pilot holes are blind), so the plate can sit on a wall, a panel, a DIN-rail clip or a bar clip.
 """
 from build123d import Box, Cone, Cylinder, Part, Pos, RectangleRounded, extrude, Align
 
 from enclosure import SCREWS
-import din
+import bar_clip, din
 
 C, MIN, MAX = Align.CENTER, Align.MIN, Align.MAX
 STANDOFF_WALL = 1.6      # plastic around a board-screw pilot hole, as in the enclosure
@@ -46,7 +46,10 @@ def resolve(spec: dict) -> dict:
                            if t_ in ("holes", "both") else [])
     # DIN-rail clip: two countersunk M3 screws through the plate's center, along X (the rail runs along X)
     d["din"] = t_ in ("din", "both")
-    d["din_holes"] = [(d["x"] / 2 + hx, d["y"] / 2 + hy) for hx, hy in din.plate_holes()] if d["din"] else []
+    # bar clip: the same two screws
+    d["bar"] = bar_clip.mount_clip(m["bar"]) if t_ == "bar_clip" else None
+    at = din.plate_holes() if d["din"] else bar_clip.plate_holes() if d["bar"] else []
+    d["din_holes"] = [(d["x"] / 2 + hx, d["y"] / 2 + hy) for hx, hy in at]
     d["din_screw"] = SCREWS[din.SCREW]
     return d
 
@@ -99,10 +102,14 @@ def build(spec: dict):
     parts = {"plate": build_plate(d)}
     if d["din"]:
         parts["din_clip"] = din.build_clip()
+    if d["bar"]:
+        parts["bar_clip"] = bar_clip.build_clip(d["bar"])
     return d, parts
 
 
 def views(d):
+    if d["bar"]:
+        return VIEWS[:3] + [bar_clip.END_VIEW]
     if not d["din"]:
         return VIEWS
     return VIEWS[:3] + [("DIN clip - end (rail profile)", 0, 0, "din_clip")]
@@ -114,6 +121,8 @@ def assembly(d):
     a = {"plate": {"assembled": [0, 0, 0], "exploded": [0, 0, 0]}}
     if d["din"]:
         a["din_clip"] = {"assembled": [0, 0, 0], "exploded": [0, 0, -25], "rot": [0, 180, 0]}
+    if d["bar"]:
+        a["bar_clip"] = bar_clip.under(d["bar"])
     return a
 
 
@@ -183,11 +192,18 @@ def design_checks(d):
             if _circle_hits_rect(mu, mv, s["head"] / 2, cr, margin=1.0):
                 errs.append(f"Cutout '{lab}' is too close to the mounting hole at ({mu:.1f},{mv:.1f})")
 
-    if d["din"]:
-        y0, y1 = din.outline_y()
-        cx0, cx1 = X / 2 - din.LENGTH / 2, X / 2 + din.LENGTH / 2
+    if d["din"] or d["bar"]:
+        what = "DIN clip" if d["din"] else "bar clip"
+        long, (y0, y1) = (din.LENGTH, din.outline_y()) if d["din"] else (d["bar"]["w"], bar_clip.outline_y(d["bar"]))
+        cx0, cx1 = X / 2 - long / 2, X / 2 + long / 2
         cy0, cy1 = Y / 2 + y0, Y / 2 + y1
-        if cx0 < 0 or cy0 < 0:
+        if d["bar"]:
+            e, w = bar_clip.bar_checks(d["bar"])
+            errs, warns = errs + e, warns + w
+            if X < long or Y < bar_clip.MIN_ACROSS:
+                errs.append(f"The plate is too small for the bar clip: make it at least {long:.0f} x "
+                            f"{bar_clip.MIN_ACROSS:.0f} mm")
+        elif cx0 < 0 or cy0 < 0:
             errs.append(f"The plate is smaller than the DIN clip ({din.LENGTH:.0f} x {y1 - y0:.0f} mm); "
                         f"make it at least that big")
         hr = d["din_screw"]["head"] / 2
@@ -195,11 +211,11 @@ def design_checks(d):
             for b in d["boards"]:
                 for su, sv in b["standoffs"]:
                     if (su - u) ** 2 + (sv - v) ** 2 < (hr + b["so_r"] + 0.5) ** 2:
-                        errs.append(f"DIN clip screw at ({u:.1f},{v:.1f}) hits a standoff of {b['label']}; "
+                        errs.append(f"{what[0].upper() + what[1:]} screw at ({u:.1f},{v:.1f}) hits a standoff of {b['label']}; "
                                     f"move the board")
             for lab, r in rects:
                 if _circle_hits_rect(u, v, hr, r):
-                    warns.append(f"{lab} covers a DIN clip screw: screw the clip on before fitting {lab}")
+                    warns.append(f"{lab} covers a {what} screw: screw the clip on before fitting {lab}")
                     break
         for u, v in d["mount"]["holes"]:
             if cx0 - 3 < u < cx1 + 3 and cy0 - 3 < v < cy1 + 3:
@@ -209,7 +225,7 @@ def design_checks(d):
             w, h = c["size"] if c["shape"] == "rect" else (c["diameter"],) * 2
             u, v = c["center"]
             if _overlap((u - w / 2, v - h / 2, u + w / 2, v + h / 2), (cx0, cy0, cx1, cy1)):
-                errs.append(f"Cutout '{c.get('label', 'cutout')}' is under the DIN clip")
+                errs.append(f"Cutout '{c.get('label', 'cutout')}' is under the {what}")
 
     for b in d["boards"]:
         if b.get("headers"):

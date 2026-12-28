@@ -2,7 +2,7 @@
 
 This is a second, separate reading of the spec, on purpose: like double-entry bookkeeping, it only catches a
 mistake in the geometry code if it doesn't share that code. So don't import resolve() or anything else derived
-in enclosure.py, plate.py or din.py. If you change one of the numbers below in the geometry code, change it here
+in enclosure.py, plate.py, din.py or bar_clip.py. If you change one of the numbers below in the geometry code, change it here
 too; until you do, the check fails and says so.
 
 One exception: the screw table SCREWS comes from enclosure.py, because it's a setting you tune for your printer.
@@ -23,6 +23,9 @@ SNAP_SLOPE = 1.25                                     # ridge half height per mm
 DIN_APART = 24.0                                      # DIN clip screws
 UNDER_PILOT = 1.0                                     # plate: closed underside below a standoff
 TOWER_CUTS = 5                                        # separate openings in the radio tower vent
+BAR_WALL, BAR_PLAY, BAR_GAP = 2.2, 0.15, 0.5          # bar clip: thickness, free height on the bar, room behind it
+BAR_FRONT, BAR_TAIL, BAR_PAD = 2.5, 5.0, 5.5          # reach in front of the bar; lever and screw pad behind the clip
+BAR_BRIM, BAR_BRIM_FRONT = 5.0, 4.5                   # its own brim: all round, and in front
 
 
 def _screws():
@@ -74,13 +77,54 @@ def din_clip():
             "not_measured": ["the hooks and the latch"]}
 
 
+def bar_clip(bar, width=8.0, board=None, pad=False):
+    """The bar clip, lying on its side as printed: X up the bar, Y from its front to its back, Z along it."""
+    t, h = bar["thickness"], bar["height"]
+    x0, y0 = BAR_PLAY + BAR_WALL + BAR_BRIM, BAR_FRONT + BAR_BRIM_FRONT      # the bar's lower front corner, in the STL
+    behind = t + BAR_GAP + BAR_WALL                                         # the clip's outside, back from the bar's front
+    z, holes, missed = width / 2, [], ["the rounded corners", "the brim's outline"]
+    far = max(behind + BAR_TAIL, behind + BAR_PAD if pad else 0)
+    top = far                                                               # how far back it reaches at mid width
+    if pad:
+        s, seat = _screws()["M3"], behind + BAR_PAD
+        holes = [_hole(f"clip screw {i + 1}", (x0 + h / 2, z + dx), (y0 + seat - 5.0, y0 + seat), s["pilot"], axis="y")
+                 for i, dx in enumerate((-DIN_APART / 2, DIN_APART / 2))]
+    if board:
+        s, up = _screws()[board.get("hole_screw", "M3")], board.get("standoff_height", 4.0)
+        width = width or round(board["holes_apart"] + s["pilot"] + 6.0, 1)
+        z, seat = width / 2, behind + up
+        far = max(far, seat)
+        holes = [_hole(f"board screw {i + 1}", (x0 + h / 2, z + dx),
+                       (y0 + seat - board.get("screw_depth", up + 1.5), y0 + seat), s["pilot"], axis="y")
+                 for i, dx in enumerate((-board["holes_apart"] / 2, board["holes_apart"] / 2))]
+        missed.append("the shape of the board's seats")
+
+    def across(name, axis, value, start, length, solid=False):
+        """A cut along X at depth `value` (axis 1), or along Y at height `value` up the bar (axis 0)."""
+        a, b = (y0, x0) if axis == 1 else (x0, y0)
+        return {"name": name, "height": z, "across": axis, "value": a + value, "center": b + start + length / 2,
+                "length": length, "solid": solid}
+
+    pad_half = 3.5 + 2.5 * 0.25 / 0.65                                      # 0.25 mm up its 2.5 x 0.65 mm slope
+    return {"size": [h + BAR_PLAY + 2 * BAR_WALL + 2 * BAR_BRIM, y0 + far + BAR_BRIM, width],
+            "outlines": [{"name": "clip", "height": z, "solid": True,
+                          "size": [h + BAR_PLAY + 2 * BAR_WALL, BAR_FRONT + top]}],
+            "strips": [across("room for the bar's height", 1, t / 2, -BAR_PLAY, h + BAR_PLAY),
+                       {**across("the bar's slot, clear of the brim", 1, t / 2, -BAR_PLAY, h + BAR_PLAY), "height": 0.1},
+                       across("room for the bar's thickness", 0, h - 1.4, 0, t + BAR_GAP),
+                       across("the pad that presses on the bar", 1, t + 0.1, h / 2 - pad_half, 2 * pad_half, True),
+                       across("the mouth, from catch to lip", 1, -0.7, 0.8, h - 4.47)],
+            "holes": holes, "not_measured": missed}
+
+
 def enclosure(p):
     S = _screws()
     ix, iy, iz = (p["inner"][k] for k in "xyz")
     wall, floor, clr = p.get("wall", 2.0), p.get("floor", 2.0), p.get("clearance", 0.2)
     lid, pcb, cuts = p.get("lid", {}), p.get("pcb"), p.get("cutouts", [])
     style, lt, s = lid.get("style", "on_top"), lid.get("thickness", 2.0), S[lid.get("screw", "M3")]
-    csk, din = lid.get("countersink", False), p.get("mount", {}).get("type", "none") == "din"
+    csk, mount = lid.get("countersink", False), p.get("mount", {})
+    din, on_bar = (mount.get("type", "none") == k for k in ("din", "bar_clip"))
     OX, OY, OZ = ix + 2 * wall, iy + 2 * wall, floor + iz
     room = iz - (lt if style == "flush" else 0)                  # inside floor to the lid's underside
     base = {"size": [OX, OY, OZ], "holes": [], "pegs": [], "notches": [], "outlines": [], "not_measured": []}
@@ -140,12 +184,12 @@ def enclosure(p):
                 rib = room - (board_top + h.get("pin_above", 1.1) + RIB_GAP)
                 ribs = rib if rib > 0.4 else False
 
-    if din:
+    if din or on_bar:
         for i, dx in enumerate((-DIN_APART / 2, DIN_APART / 2)):
-            base["holes"].append(_sunk(f"DIN clip screw {i + 1}", (OX / 2 + dx, OY / 2), floor, S["M3"], skin=0.6))
+            base["holes"].append(_sunk(f"{'DIN' if din else 'bar'} clip screw {i + 1}", (OX / 2 + dx, OY / 2), floor, S["M3"], skin=0.6))
 
     # wall openings. u runs along +X (front, back) or +Y (left, right), always from the -X or -Y inner wall
-    through, risky = (2 if din else 0) + (2 if h else 0), False
+    through, risky = (2 if din or on_bar else 0) + (2 if h else 0), False
     for i, c in enumerate(cuts):
         if c["face"] == "lid":
             continue
@@ -253,7 +297,8 @@ def enclosure(p):
     if pcb:
         base["board"] = {"size": [pcb["x"], pcb["y"], thick], "at": [wall + ou, wall + ov, floor + up],
                          "holes": pcb.get("holes", []), "hole_dia": float(bs[1:])}
-    return {"base": base, "lid": top, **({"din_clip": din_clip()} if din else {})}
+    return {"base": base, "lid": top, **({"din_clip": din_clip()} if din else {}),
+            **({"bar_clip": bar_clip(mount["bar"], 40.0, pad=True)} if on_bar else {})}
 
 
 def plate(p):
@@ -278,9 +323,9 @@ def plate(p):
             out["holes"].append(_sunk(name, at, t, s, skin=0.6) if m.get("countersink", True)
                                 else _hole(name, at, (0, t), s["clear"]))
             through += 1
-    if kind in ("din", "both"):
+    if kind in ("din", "both", "bar_clip"):
         for i, dx in enumerate((-DIN_APART / 2, DIN_APART / 2)):
-            out["holes"].append(_sunk(f"DIN clip screw {i + 1}", (X / 2 + dx, Y / 2), t, S["M3"], skin=0.6))
+            out["holes"].append(_sunk(f"{'bar' if kind == 'bar_clip' else 'DIN'} clip screw {i + 1}", (X / 2 + dx, Y / 2), t, S["M3"], skin=0.6))
             through += 1
     odd = _overlapping(cuts)
     for i, c in enumerate(cuts):
@@ -291,10 +336,16 @@ def plate(p):
             through += 1
     out["size"] = [X, Y, t + high]
     out["through"] = None if odd else through
-    return {"plate": out, **({"din_clip": din_clip()} if kind in ("din", "both") else {})}
+    return {"plate": out, **({"din_clip": din_clip()} if kind in ("din", "both") else {}),
+            **({"bar_clip": bar_clip(m["bar"], 40.0, pad=True)} if kind == "bar_clip" else {})}
 
 
-FAMILIES = {"enclosure": enclosure, "plate": plate}
+def clip_alone(p):
+    board = p.get("board")
+    return {"bar_clip": bar_clip(p["bar"], p.get("width", 0 if board else 8.0), board)}
+
+
+FAMILIES = {"enclosure": enclosure, "plate": plate, "bar_clip": clip_alone}
 
 
 def expected(spec):

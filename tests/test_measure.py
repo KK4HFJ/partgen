@@ -51,6 +51,12 @@ def variants():
         "esp32_s3_headers_box", lambda p: p["lid"].update(countersink=True, thickness=3))
     yield "plate, both mounts, M3", changed("relay_pir_plate_din", lambda p: p["mount"].update(type="both", screw="M3"))
     yield "plate, plain holes", changed("relay_pir_plate", lambda p: p["mount"].update(countersink=False))
+    yield "plate on a bar", changed("relay_pir_plate_din", lambda p: p.update(
+        mount={"type": "bar_clip", "bar": {"thickness": 6.4, "height": 40.2}}))
+    yield "bar clip, small bar", changed("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 4, "height": 25}))
+    yield "bar clip, big bar", changed("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 12, "height": 80}, width=20))
+    yield "bar clip, board on its defaults", changed("gy521_bar_clip", lambda p: p.update(
+        {"board": {"holes_apart": 20, "hole_screw": "M2.5"}, "width": 27.5}))
     for face in ("front", "back", "left", "right"):
         yield f"off-center hole in the {face} wall", changed("esp32_devkit_box", lambda p: p.update(
             cutouts=[{"face": face, "shape": "circle", "center": [18, 12], "diameter": 5}]))
@@ -93,6 +99,12 @@ def faults():
     yield ("press peg too long", *bad(EX[snug], lambda p: first(p, "lid", "button").update(
         press_height=first(p, "lid", "button")["press_height"] - 0.5)))
     yield ("plate standoff 0.3 mm off", *bad(EX[plt], lambda p: p["boards"][0]["offset"].__setitem__(1, p["boards"][0]["offset"][1] + 0.3)))
+    clip, gy = "bar_clip_fit_test", "gy521_bar_clip"
+    yield ("bar clip 0.2 mm too tall", *bad(EX[clip], lambda p: p["bar"].update(height=p["bar"]["height"] + 0.2)))
+    yield ("bar clip 0.2 mm too thin", *bad(EX[clip], lambda p: p["bar"].update(thickness=p["bar"]["thickness"] - 0.2)))
+    yield ("clip's board holes 0.3 mm too far apart", *bad(EX[gy], lambda p: p["board"].update(
+        holes_apart=p["board"]["holes_apart"] + 0.3)))
+    yield ("clip's board screws too deep", *bad(EX[gy], lambda p: p["board"].update(screw_depth=6.1)))
     yield ("plate corner holes too far in", *bad(EX[plt], lambda p: p["mount"].update(inset=7)))
 
 
@@ -147,6 +159,46 @@ def test_faults_found_on_the_printed_snug_box():
     print("  caught  snap ridge and groove off center")
 
 
+def test_faults_in_the_bar_clip():
+    """Faults in the clip's own numbers: they aren't in any spec, so they are planted in the geometry code."""
+    import bar_clip
+    spec = EX["bar_clip_fit_test"]
+    for name, field, wrong in (("no pad on the bar", "SQUEEZE", -0.15), ("snap catch too low", "CATCH", 0.5),
+                               ("tail too short", "TAIL", 4.0), ("screw pad too far back", "PAD_UP", 6.0)):
+        good, use = getattr(bar_clip, field), EX["esp32_devkit_box_bar"] if field == "PAD_UP" else spec
+        setattr(bar_clip, field, wrong)
+        try:
+            _, errors, _ = measure.report(use, built(use))
+        finally:
+            setattr(bar_clip, field, good)
+        assert errors, f"{name} was missed"
+        print(f"  caught  {name}")
+    box, bar_clip.Box = bar_clip.Box, lambda *a, **k: bar_clip.Pos(500, 500, 0) * box(*a, **k)
+    try:
+        _, errors, _ = measure.report(spec, built(spec))
+    finally:
+        bar_clip.Box = box
+    assert any("clear of the brim" in e for e in errors), errors
+    print("  caught  brim that fills the bar's slot")
+
+
+def test_bar_clip_design_checks():
+    def errors(name, fn):
+        fam = families.get(EX[name])
+        return fam.design_checks(fam.build(changed(name, fn))[0])[0]
+    assert errors("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 3, "height": 20})) == []
+    assert errors("gy521_bar_clip", lambda p: p.update(width=17)), "a clip too narrow for its board"
+    assert errors("gy521_bar_clip", lambda p: p["board"].update(screw_depth=6.5)), "screws that reach the bar"
+    assert errors("esp32_devkit_box_bar", lambda p: p["inner"].update(x=34)), "a box smaller than its clip"
+    for bad in ({"type": "bar_clip"}, {"type": "din", "bar": {"thickness": 6.4, "height": 40.2}}):
+        try:
+            checks.validate_spec(changed("esp32_devkit_box_bar", lambda p: p.update(mount=bad)))
+        except checks.jsonschema.ValidationError:
+            continue
+        raise AssertionError(f"the schema let this mount through: {bad}")
+    print("  caught  bar clip specs that can't work")
+
+
 def measure_expected(spec):
     import expect
     return expect.expected(spec)
@@ -157,4 +209,6 @@ if __name__ == "__main__":
     test_planted_faults_are_caught()
     test_parts_that_cannot_go_together()
     test_faults_found_on_the_printed_snug_box()
+    test_faults_in_the_bar_clip()
+    test_bar_clip_design_checks()
     print("all ok")

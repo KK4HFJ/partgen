@@ -71,8 +71,8 @@ def design_checks(d):
                             f"({h['pins'] * h['pitch']:.1f} mm): the end pins can't be reached")
             if h["u0"] < ox or h["u1"] > x1:
                 errs.append("The pin rows run past the board's ends: check pins, pitch and first_pin")
-            if d["din"]:
-                errs.append("The DIN clip would cover the jumper slots under a header-mounted board; "
+            if d["din"] or d["bar"]:
+                errs.append(f"The {'DIN' if d['din'] else 'bar'} clip would cover the jumper slots under a header-mounted board; "
                             "use one or the other")
             if not h["screwed"] and not d["lid_ribs"]:
                 warns.append("No room for the lid keeper ribs above the pins: the board can lift off its pins; "
@@ -233,27 +233,34 @@ def design_checks(d):
             warns.append(f"Flush lid {max(ix, iy):.0f} mm long rests only on the corner posts and may flex: add a ledge")
         warns.append("Flush lid has no edge to grip: take out the screws and lift it with a screw in one hole or a "
                      "thin blade in the gap")
-    if d["din"]:
-        import din
+    if d["din"] or d["bar"]:
+        import bar_clip, din
+        what = "DIN clip" if d["din"] else "bar clip"
         y0, y1 = din.outline_y()
-        if d["ox"] < din.LENGTH or d["oy"] < y1 - y0:
+        if d["bar"]:
+            e, w = bar_clip.bar_checks(d["bar"])
+            errs, warns = errs + e, warns + w
+            if d["ox"] < d["bar"]["w"] or d["oy"] < bar_clip.MIN_ACROSS:
+                errs.append(f"The box ({d['ox']:.0f} x {d['oy']:.0f} mm outside) is too small for the bar clip; make it "
+                            f"at least {d['bar']['w']:.0f} x {bar_clip.MIN_ACROSS:.0f} mm")
+        elif d["ox"] < din.LENGTH or d["oy"] < y1 - y0:
             errs.append(f"The box ({d['ox']:.0f} x {d['oy']:.0f} mm outside) is smaller than the DIN clip "
                         f"({din.LENGTH:.0f} x {y1 - y0:.0f} mm); make it at least that big")
         if d["floor"] < 2:
-            warns.append("Floor under 2 mm: the DIN clip screw heads won't sink fully flush")
+            warns.append(f"Floor under 2 mm: the {what} screw heads won't sink fully flush")
         hr = d["din_screw"]["head"] / 2
         for x, y in d["din_holes"]:
             u, v = x + ix / 2, y + iy / 2                       # world -> cavity coords
             if hits_boss(u - hr, v - hr, u + hr, v + hr, margin=0.3):
-                errs.append(f"DIN clip screw at ({u:.1f},{v:.1f}) hits a corner screw post; make the box bigger")
+                errs.append(f"{what[0].upper() + what[1:]} screw at ({u:.1f},{v:.1f}) hits a corner screw post; make the box bigger")
             if pcb:
                 s_ = SCREWS[pcb["hole_screw"]]
                 so_r = s_["pilot"] / 2 + 1.6
                 ox, oy = pcb["offset"]
                 for hx, hy in pcb["holes"]:
                     if math.hypot(ox + hx - u, oy + hy - v) < hr + so_r + 0.5:
-                        errs.append(f"DIN clip screw at ({u:.1f},{v:.1f}) hits a PCB standoff; move the board")
-                msg = "The board covers a DIN clip screw: screw the clip on before fitting the board"
+                        errs.append(f"{what[0].upper() + what[1:]} screw at ({u:.1f},{v:.1f}) hits a PCB standoff; move the board")
+                msg = f"The board covers a {what} screw: screw the clip on before fitting the board"
                 if ox - hr < u < ox + pcb["x"] + hr and oy - hr < v < oy + pcb["y"] + hr and msg not in warns:
                     warns.append(msg)
     if d["wall"] < 1.6:

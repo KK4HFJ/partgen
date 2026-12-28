@@ -4,8 +4,8 @@
     python together.py jobs/<job> --queue    slice, then upload to OctoPrint (it never starts the print)
     python together.py jobs/<job> --gap 10   leave 10 mm of clear bed between the brims (default 5)
 
-The parts lie the way they do in their own STLs. The DIN clip is left out: it
-must be sliced without a brim, so it needs a print of its own.
+The parts lie the way they do in their own STLs. The DIN clip and the bar clip are left out: they
+must be sliced without a brim, so they need a print of their own.
 """
 import argparse, json, sys
 from pathlib import Path
@@ -78,7 +78,7 @@ if __name__ == "__main__":
     print(f"  {r.get('print_time')}, {r.get('filament_g')} g, brim {r['brim_mm']} mm")
     print(f"  {r['path']}")
     for p in r["left_out"]:
-        print(f"  left out: {p} (it needs a print of its own, without a brim)")
+        print(f"  left out: {p} (it needs a print of its own, without a slicer brim)")
     if args.queue:
         import send
         q = send.upload(r["path"], start=False)

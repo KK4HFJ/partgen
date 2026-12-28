@@ -5,7 +5,7 @@ checked 3D model, lets you turn it around in your browser, slices it with PrusaS
 OctoPrint. An AI agent (Claude, running in n8n) does the talking: it reads your photos and PDF datasheets,
 writes the spec, fixes it when a check fails, and compares the rendered part with what you asked for.
 
-It makes two kinds of part so far:
+It makes three kinds of part so far:
 
 - **Enclosures**: a box with the board on standoffs, openings for connectors, buttons, LEDs and vents, and a
   lid that screws on top of the walls or flush with them, or plugs in with a friction-fit lip. Boards with pins-down headers get slots
@@ -15,6 +15,8 @@ It makes two kinds of part so far:
 - **Mounting plates**: a flat plate carrying one or more boards (a relay module, a PIR sensor, an ESP32...)
   on the same screw standoffs, fixed to a wall with countersunk screws or snapped onto TS35 DIN rail with a
   printed clip.
+- **Bar clips**: a clip that snaps onto a flat bar, such as the top crossbar of a Prusa MK3S+ frame, with no
+  screws into the bar. On its own, carrying a small sensor board, or holding up one of the boxes or plates above.
 
 ```
 description, photos, datasheets
@@ -106,9 +108,9 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
    - outdoor parts asked for in PLA are printed in PETG, because PLA creeps in sun and heat;
    - supports are always off;
    - every part gets a 5 mm outer brim, whatever the material: this printer's worn PEI sheet needs it.
-     Only an explicit `"brim": "off"` removes it. The DIN clip is the one exception to the slicer brim: a brim
-     would fill its spring slot, so the clip carries its own brim ears, modeled at the corners clear of the
-     slot, which you snap off after printing.
+     Only an explicit `"brim": "off"` removes it. The DIN clip and the bar clip are the exceptions to the slicer brim: a brim
+     would fill the slot that lets them spring, so they carry their own: the DIN clip has brim ears at its corners,
+     which you snap off, and the bar clip has a thin brim round the outside, which you trim off.
    The report shows the slicer's time and filament estimates and the exact command used.
 7. **Queueing** (`POST /jobs/{job}/print`) uploads the G-code to OctoPrint. From the chat it never starts a
    print. The service starts one only when explicitly asked for a single part and OctoPrint reports the printer
@@ -119,7 +121,7 @@ so you can see what was made and why, and rebuild it later from the same spec.
 
 ## What it can and can't make (yet)
 
-partgen makes two part families so far:
+partgen makes three part families so far:
 
 - **enclosure**: a rectangular box with a screw-down lid, a PCB on standoffs and openings for connectors,
   buttons, LEDs and vents. The lid either sits on top of the walls or drops in **flush** with the wall tops,
@@ -134,7 +136,7 @@ partgen makes two part families so far:
   ESP32 module's shield in the snug example) 0.3 mm under the lid, so it meets the lid first if the board
   lifts. With a plug lid, `pcb.edge_height` is the tallest part near the board's edges, which the lip passes over.
   With `mount.type: "din"` the box gets two countersunk M3 holes in the floor and the DIN-rail clip as a
-  third part.
+  third part. `"bar_clip"` does the same with a clip for a flat bar (see below).
   Boards **without mounting holes** can be held by their pins-down headers (`pcb.headers`): the board sits
   on two pads on the floor, one near each end, and the pins hang over two 3 mm slots through the floor, so
   Dupont jumpers push up from under the box all the way onto the pins. The pin tips stay 1 mm inside the case (`tip_cover`),
@@ -151,11 +153,23 @@ partgen makes two part families so far:
 - **plate**: a flat mounting plate, i.e. the box's floor without walls or lid. Any number of boards (a relay
   module, a PIR sensor, an ESP32...) sit on the same kind of screw standoffs. The plate fastens with
   countersunk holes near the corners (wall or panel), with a **DIN-rail clip** for TS35 rail (a second part
-  that screws to the middle of the plate), or both. Through-holes for wires are optional. The checks catch
+  that screws to the middle of the plate), both, or a **bar clip** (see below). Through-holes for wires are optional. The checks catch
   boards that overlap or run off the plate, standoffs or wire holes in the way of a screw, and boards that
   cover a clip screw (fit the clip first).
+- **bar_clip**: a clip that snaps over a flat bar. Give it the bar's thickness and height, measured with calipers to
+  0.1 mm. A long lip hooks over the top edge, a low catch clicks under the bottom edge, and a small pad presses on the
+  back so it doesn't rattle. Push the tail up to take it off. It's one printed part, and it works three ways:
+  - **plain** (`examples/bar_clip_fit_test.json`): 8 mm wide, about 2 g. Print this first for any new bar;
+  - **with a `board`** (`examples/gy521_bar_clip.json`): two screws hold a small board, such as a vibration sensor,
+    right behind the pad that presses on the bar. `parts_from_hole` keeps the seats off small parts under the board;
+  - **under a box or plate** (`mount.type: "bar_clip"`, `examples/esp32_devkit_box_bar.json`): the clip is a separate
+    part that takes two M3 screws from inside, like the DIN clip.
 
-It doesn't do snap fits, hinges, cable glands, wall-mounting ears, or curved or freeform shapes. New families
+  The clip prints on its side with its own one-layer brim, because a slicer brim would fill the slot the bar goes
+  into. Trim that brim off before you fit the clip. Only the 6.4 x 40.2 mm bar of one MK3S+ has been printed (in PLA:
+  solid, no play, comes off only on purpose), so other sizes come with a reminder to print the fit test.
+
+Apart from the lid's snap tabs and the clips, it doesn't do snap fits. It doesn't do hinges, cable glands, wall-mounting ears, or curved or freeform shapes. New families
 are added the same way: a section in the schema, a module that builds the geometry, its checks and preview
 views, registered in `families.py`.
 
@@ -168,6 +182,7 @@ views, registered in `families.py`.
 | `enclosure.py` | Family `enclosure`: a base with PCB standoffs and cut-outs, and a screw-down or plug lid. `resolve()` derives dimensions; `build_base()` / `build_lid()` make the geometry. |
 | `icons.py` | Vent shapes for lids: `radio_tower`, the KK4HFJ radio tower icon, drawn as open strokes so nothing drops out of the lid. |
 | `plate.py`, `din.py` | Family `plate`: a mounting plate with board standoffs, corner holes and an optional TS35 DIN-rail clip, plus its checks. |
+| `bar_clip.py` | Family `bar_clip`: the snap-on clip for a flat bar, plain or with a board, its checks, and the version that screws under a box or plate. |
 | `checks.py` | Schema validation, design rules (PCB fit, boss collisions, lid clearance, cut-outs on their faces, bridge length) and mesh checks (watertight, overhang area). |
 | `measure.py`, `expect.py` | Measures the finished STLs against the spec, and checks that lid, box and board go together. `python measure.py jobs/<job> --show` prints every measurement of a job. |
 | `render.py`, `preview_html.py`, `preview_template.html` | The 4-view preview PNG (for the vision check) and the interactive 3D viewer (three.js: orbit, exploded view, section cut). |
@@ -180,7 +195,7 @@ views, registered in `families.py`.
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the same clip with a GY-521 sensor, and the DevKit box hung on it (these two not printed yet). |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `CHANGELOG.md` | What changed in each version. |
 | `docs/screenshots/` | The images in this README. |
