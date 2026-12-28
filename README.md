@@ -92,7 +92,7 @@ vent in the lid", and bad at producing exact, printable geometry. So partgen spl
    - mesh: watertight, consistent winding, volume, bounding box and the area of downward faces steeper than
      45° (overhangs).
    - Then the finished STLs are **measured against the spec** ([`measure.py`](measure.py)): every hole, slot,
-     notch, standoff, peg and snap ridge, plus the overall and inside size. The expected numbers come from
+     notch, standoff, peg, snap ridge and pry slot, plus the overall and inside size. The expected numbers come from
      [`expect.py`](expect.py), a second reading of the spec that shares no code with the geometry, so a fault in
      the CAD code can't hide itself. Last, the lid is put on the box with the bare board inside, to look for
      parts that overlap or a lid that rests on the board. A mismatch stops the job before slicing; a tight fit
@@ -129,7 +129,10 @@ partgen makes three part families so far:
   A **plug** lid (`lid.style: "plug"`) has no screws and no corner posts: a lip under it friction-fits inside
   the four walls (`lip_depth`, `lip_fit`, `lip_wall`), and with `snap` the middle of the lip on each long side
   becomes a springy tab whose ridge clicks into a groove inside the wall. It suits small snug boxes sized to the board
-  (`examples/esp32_devkit_snug_box.json`). A lid cut-out can also be a vent in the shape of the KK4HFJ radio
+  (`examples/esp32_devkit_snug_box.json`). `snap_sides: 4` makes the short sides click in too, and `pry_slot` puts a
+  shallow slot in one edge of the lid, so you can open it with a fingernail or a small screwdriver
+  (`examples/snap_lid_fit_test.json`, a quick test print). A side where an open-top notch or a button cuts the lip away
+  gets no snap, and the report says so. A lid cut-out can also be a vent in the shape of the KK4HFJ radio
   tower icon (`"shape": "radio_tower"`, with `width` and `rotation`), or a **button press** (`"shape": "button"`):
   a U-shaped slot leaves a springy tongue over a button on the board, and a peg under its pad stops 0.5 mm
   above the button (`press_height` is the button top above the board, measured). Keep a taller part (the
@@ -195,7 +198,7 @@ views, registered in `families.py`.
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the same clip with a GY-521 sensor, and the DevKit box hung on it (these two not printed yet). |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the same clip with a GY-521 sensor, and the DevKit box hung on it (these two not printed yet), and a fit test for a lid that snaps in on all four sides. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `CHANGELOG.md` | What changed in each version. |
 | `docs/screenshots/` | The images in this README. |
@@ -266,6 +269,9 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
     its tubes touched the board, and one snap ridge was off its tab. On the second (24 Dec 2026) the lid closes
     flat, both sides snap with the same force, and the EN and BOOT presses click and spring back. A base and a lid
     from before that date don't mate with newer ones.
+  - The four-sided snap lid (`examples/snap_lid_fit_test.json`): the same lip, ridges, grooves and pry slot were printed in
+    PLA on a one-off case with the same 50.8 x 27.1 mm opening (28 Dec 2026). The lid sits flush and clicks in on all
+    sides, and the slot opens it. partgen's own version of it hasn't been printed yet, and neither have other sizes, PETG or ASA.
   - The relay + PIR plate is an illustration: its board sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for

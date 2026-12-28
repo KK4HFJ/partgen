@@ -147,7 +147,7 @@ def _gaps(loops, coord, value):
 def _notch(mesh, f, extent):
     """An opening in a wall that is open at the top edge."""
     a, b = f["span"]
-    top, out = extent[2], []
+    top, out = f.get("top", extent[2]), []          # top: for a slot in a lid's edge, which has a lip above it
     for h in (a + EPS, (a + b) / 2, b - EPS):
         loops = slice_loops(mesh, AXIS[f["axis"]], h)
         across = _gaps(loops, 1, (f["bottom"] + top) / 2)

@@ -46,6 +46,13 @@ def variants():
     yield from EX.items()
     yield "on_top lid, countersunk", changed("esp32_devkit_box", lambda p: p["lid"].update(countersink=True, thickness=3))
     yield "plug lid", changed("esp32_devkit_box", lambda p: (p.update(lid={"style": "plug"}), p["inner"].update(z=30)))
+    snap = "snap_lid_fit_test"
+    yield "snap on all sides, on its defaults, longer front to back", changed(snap, lambda p: p.update(
+        inner={"x": 27, "y": 60, "z": 10}, lid={"style": "plug", "snap": True, "snap_sides": 4, "pry_slot": "left"}))
+    for face in ("front", "right"):
+        yield f"snap on all sides, pry slot at the {face}", changed(snap, lambda p: p["lid"].update(pry_slot=face))
+    yield "snug box, snap on the sides without an opening", changed("esp32_devkit_snug_box", lambda p: p["lid"].update(
+        snap_sides=4, pry_slot="right"))
     yield "flush lid, posts only", changed("esp32_devkit_box_flush", lambda p: p["lid"].update(ledge=0, countersink=False))
     yield "header box, countersunk and turned over", changed(
         "esp32_s3_headers_box", lambda p: p["lid"].update(countersink=True, thickness=3))
@@ -105,6 +112,12 @@ def faults():
     yield ("clip's board holes 0.3 mm too far apart", *bad(EX[gy], lambda p: p["board"].update(
         holes_apart=p["board"]["holes_apart"] + 0.3)))
     yield ("clip's board screws too deep", *bad(EX[gy], lambda p: p["board"].update(screw_depth=6.1)))
+    snap = "snap_lid_fit_test"
+    yield ("snap on two sides, not four", *bad(EX[snap], lambda p: p["lid"].update(snap_sides=2)))
+    yield ("short snap ridges 0.5 mm too long", *bad(EX[snap], lambda p: p["lid"].update(snap_short_length=9.5)))
+    yield ("short snap ridges too low", *bad(EX[snap], lambda p: p["lid"].update(snap_short_catch=0.15)))
+    yield ("pry slot missing", *bad(EX[snap], lambda p: p["lid"].update(pry_slot="none")))
+    yield ("pry slot on the opposite side", *bad(EX[snap], lambda p: p["lid"].update(pry_slot="front")))
     yield ("plate corner holes too far in", *bad(EX[plt], lambda p: p["mount"].update(inset=7)))
 
 
@@ -159,6 +172,40 @@ def test_faults_found_on_the_printed_snug_box():
     print("  caught  snap ridge and groove off center")
 
 
+def test_faults_in_the_four_sided_snap():
+    import enclosure
+    spec = EX["snap_lid_fit_test"]
+    for name, field, wrong in (("pry slot 1 mm too long", "PRY_LEN", 11.0), ("pry slot 0.3 mm too shallow", "PRY_H", 0.6),
+                               ("pry slot stops short of the wall's inside", "PRY_LEDGE", 1.0),
+                               ("snap ridges 0.2 mm too low", "SNAP_SLOPE", 0.7)):
+        good = getattr(enclosure, field)
+        setattr(enclosure, field, wrong)
+        try:
+            _, errors, _ = measure.report(spec, built(spec))
+        finally:
+            setattr(enclosure, field, good)
+        assert errors, f"{name} was missed"
+        print(f"  caught  {name}")
+
+
+def test_snap_design_checks():
+    def run(name, fn):
+        fam = families.get(EX[name])
+        d = fam.build(changed(name, fn))[0]
+        return d, *fam.design_checks(d)[:2]
+    d, errs, warns = run("esp32_devkit_snug_box", lambda p: p["lid"].update(snap_sides=4))
+    assert not errs and d["snap_blocked"] == ["left"] and [t["side"] for t in d["snap_tabs"]] == ["back", "front", "right"]
+    assert any("No snap on the left" in w for w in warns) and any("pry_slot" in w for w in warns), warns
+    snap = "snap_lid_fit_test"
+    assert run(snap, lambda p: p["lid"].update(snap_short_length=24))[1], "a tab longer than its side"
+    assert run(snap, lambda p: p["lid"].update(snap_catch=1.0, lip_depth=2.0))[1], "a ridge taller than the lip"
+    assert run(snap, lambda p: p.update(wall=1.2))[1], "a groove that goes nearly through the wall"
+    notch = {"face": "back", "shape": "rect", "center": [25.4, 6], "size": [8, 6], "open_top": True}
+    assert run(snap, lambda p: p.update(cutouts=[notch]))[1], "a pry slot over a notch"
+    assert any("only work with lid style plug" in w for w in run(snap, lambda p: p["lid"].update(style="on_top"))[2])
+    print("  caught  snap lid specs that can't work")
+
+
 def test_faults_in_the_bar_clip():
     """Faults in the clip's own numbers: they aren't in any spec, so they are planted in the geometry code."""
     import bar_clip
@@ -209,6 +256,8 @@ if __name__ == "__main__":
     test_planted_faults_are_caught()
     test_parts_that_cannot_go_together()
     test_faults_found_on_the_printed_snug_box()
+    test_faults_in_the_four_sided_snap()
+    test_snap_design_checks()
     test_faults_in_the_bar_clip()
     test_bar_clip_design_checks()
     print("all ok")

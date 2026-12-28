@@ -2,6 +2,25 @@
 
 All notable changes to partgen. Dates are when the version was tagged.
 
+## Unreleased
+
+There are no new packages. After you update, restart the service. Specs you already have build the same parts as before.
+
+### New
+
+- **Plug lids can snap in on all four sides.** `lid.snap_sides: 4` adds ridges and grooves on the short sides. The short
+  walls are stiffer, so their ridges are a little smaller (`snap_short_length`, `snap_short_catch`).
+- **Pry slot.** `lid.pry_slot` puts a shallow slot in one edge of a plug lid, to open it with a fingernail or a small
+  screwdriver.
+- `examples/snap_lid_fit_test.json`: a small box and lid to test the fit before you print a big one. The closure is
+  copied from a one-off case that was printed in PLA and fits.
+- The finished-model check measures the new ridges, grooves and slot, and the tests plant faults in them.
+
+### Fixed
+
+- A snap tab in the same place as an open-top notch or a button used to leave a ridge hanging in the opening. That side
+  now gets no snap, and the report says so.
+
 ## 1.2.0 (2026-12-28)
 
 A third kind of part: a clip that snaps onto a flat bar. There are no new packages. After you update, restart the

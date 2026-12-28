@@ -19,7 +19,10 @@ PEG_LESS, PEG_UP = 0.3, 1.0                           # peg: thinner than the sc
 RIB_GAP, PRESS_GAP, PRESS_D = 0.4, 0.5, 2.0           # lid ribs to pin tips; button peg to button, and its diameter
 TUBE_GAP = 0.4                                        # lid tubes to the board's top
 SNAP_SHORT, SNAP_ROOM, SNAP_UP = 1.0, 0.15, 0.2       # ridge shorter than its tab; groove deeper than the ridge; tip to ridge
+SNAP_LESS, SNAP_SLIT, SNAP_MIN = 0.75, 1.0, 5.0       # short sides: ridge height x this; slit each side of a tab; shortest tab
+PRY_LEN, PRY_HIGH, PRY_LEAVES = 10.0, 0.9, 0.6        # pry slot: length, height, and the wall top left inside it
 SNAP_SLOPE = 1.25                                     # ridge half height per mm it sticks out
+BUTTON_SLOT = 0.8                                     # slot round a lid button's tongue
 DIN_APART = 24.0                                      # DIN clip screws
 UNDER_PILOT = 1.0                                     # plate: closed underside below a standoff
 TOWER_CUTS = 5                                        # separate openings in the radio tower vent
@@ -66,6 +69,28 @@ def _sunk(name, at, thick, s, skin=0.0, up=True):
     if thick - cone < 0.3:
         return None
     return _hole(name, at, (0, thick - cone) if up else (cone, thick), s["clear"])
+
+
+def _lip_open(p, side, mid, reach, low, band):
+    """Is the plug lid's lip cut away near the middle of this side? By a wall opening that comes up past `low` (above
+    the inside floor), or by the slot round a lid button. Positions from the box's inside corner."""
+    ix, iy = p["inner"]["x"], p["inner"]["y"]
+    for c in p.get("cutouts", []):
+        u, v = c["center"]
+        if c["face"] == side:
+            w, h = _wh(c)
+            if (c.get("open_top") or v + h / 2 > low) and abs(u - mid) < w / 2 + reach:
+                return True
+        elif c["shape"] == "button":
+            r, far, way = c.get("diameter", 3.0) / 2 + BUTTON_SLOT, c.get("tongue_length", 7.5), c.get("tongue", "+v")
+            ends = {"+": (-r, max(r, far)), "-": (min(-r, -far), r)}[way[0]]
+            (u0, u1), (v0, v1) = ((ends, (-r, r)) if way[1] == "u" else ((-r, r), ends))
+            u0, u1, v0, v1 = u + u0 - 0.3, u + u1 + 0.3, v + v0 - 0.3, v + v1 + 0.3
+            if {"left": u0 < band, "right": u1 > ix - band, "front": v0 < band, "back": v1 > iy - band}[side]:
+                a, b = (u0, u1) if side in ("front", "back") else (v0, v1)
+                if a < mid + reach and b > mid - reach:
+                    return True
+    return False
 
 
 def din_clip():
@@ -128,7 +153,7 @@ def enclosure(p):
     OX, OY, OZ = ix + 2 * wall, iy + 2 * wall, floor + iz
     room = iz - (lt if style == "flush" else 0)                  # inside floor to the lid's underside
     base = {"size": [OX, OY, OZ], "holes": [], "pegs": [], "notches": [], "outlines": [], "not_measured": []}
-    top = {"holes": [], "pegs": [], "outlines": [], "not_measured": []}
+    top = {"holes": [], "pegs": [], "outlines": [], "notches": [], "not_measured": []}
     odd = _overlapping([c if c["shape"] in ("rect", "circle") else {**c, "shape": "circle", "diameter": 0}
                         for c in cuts])
 
@@ -271,21 +296,41 @@ def enclosure(p):
             top["outlines"].append({"name": "lip", "height": lt + 0.1, "size": [ix - 2 * fit, iy - 2 * fit], "solid": True})
         risky |= any(b > room - depth for _, b in walls)
         if lid.get("snap"):
-            along_x = ix >= iy
-            sides = ("front", "back") if along_x else ("left", "right")
+            long_x = ix >= iy
             catch, length = lid.get("snap_catch", 0.4), lid.get("snap_length", round(max(ix, iy) / 3, 1))
-            if any(c["face"] in sides for c in cuts):
-                top["not_measured"].append("the snap ridges (a wall opening is on their side)")
-                base["not_measured"].append("the snap grooves (a wall opening is on their side)")
-            else:
+            kinds = [(long_x, length, catch)]
+            if lid.get("snap_sides", 2) == 4:
+                kinds.append((not long_x, lid.get("snap_short_length", round(max(min(ix, iy) / 3, SNAP_MIN), 1)),
+                              lid.get("snap_short_catch", round(SNAP_LESS * catch, 2))))
+            top["strips"], base["strips"] = [], []
+            for along_x, length, catch in kinds:
                 down = depth - catch * SNAP_SLOPE - SNAP_UP        # ridge's sharp edge, below the lid's underside
                 mid, across = (OX / 2, OY) if along_x else (OY / 2, OX)
-                for part, what, z, y, run, solid in (
-                        (top, "snap ridge", lt + down, wall + fit - catch / 2, length - SNAP_SHORT, True),
-                        (base, "snap groove", floor + room - down, wall - (catch + SNAP_ROOM) / 2, length, False)):
-                    part["strips"] = [{"name": f"{what} {i + 1}", "height": z, "across": 1 if along_x else 0,
-                                       "value": v, "center": mid, "length": run, "solid": solid}
-                                      for i, v in enumerate((y, across - y))]
+                for side in (("front", "back") if along_x else ("left", "right")):
+                    if _lip_open(p, side, mid - wall, length / 2 + SNAP_SLIT, room - depth, fit + lid.get("lip_wall", 1.2)):
+                        for part in (top, base):
+                            part["not_measured"].append(f"the {side} side has no snap: the lid's lip is cut away there")
+                        continue
+                    if any(c["face"] == side for c in cuts):
+                        top["not_measured"].append(f"the {side} snap ridge (a wall opening is on its side)")
+                        base["not_measured"].append(f"the {side} snap groove (a wall opening is on its side)")
+                        continue
+                    for part, what, z, at, run, solid in (
+                            (top, "snap ridge", lt + down, wall + fit - catch / 2, length - SNAP_SHORT, True),
+                            (base, "snap groove", floor + room - down, wall - (catch + SNAP_ROOM) / 2, length, False)):
+                        # the plug lid lies turned over about X, so its back edge is at the front of the STL
+                        far = side == "right" or side == ("front" if part is top else "back")
+                        part["strips"].append({"name": f"{side} {what}", "height": z, "across": 1 if along_x else 0,
+                                               "value": across - at if far else at, "center": mid, "length": run,
+                                               "solid": solid})
+        pry = lid.get("pry_slot", "none")
+        if pry != "none":
+            along_x = pry in ("front", "back")
+            mid, across, into = (OX / 2, OY, wall - PRY_LEAVES) if along_x else (OY / 2, OX, wall - PRY_LEAVES)
+            top["notches"].append({"name": f"{pry} pry slot", "axis": "y" if along_x else "x", "center": mid, "top": lt,
+                                   "width": round(min(PRY_LEN, (ix if along_x else iy) / 2), 1),
+                                   "bottom": lt - min(PRY_HIGH, lt / 2),
+                                   "span": (across - into, across) if pry in ("front", "right") else (0, into)})
     if style == "flush" and lid.get("ledge", 1.5):
         base["not_measured"].append("the ledge under the lid")
     top["size"] = [LX, LY, lt + max(hang)]

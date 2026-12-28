@@ -245,6 +245,39 @@
               "maximum": 1.0,
               "default": 0.4,
               "description": "plug lids with snap: how far the ridge sticks out from the tab. More holds harder but is harder to open. Tune after a test print."
+            },
+            "snap_sides": {
+              "type": "integer",
+              "enum": [
+                2,
+                4
+              ],
+              "default": 2,
+              "description": "plug lids with snap: 2 = the two long sides click in. 4 = the short sides click in too, for a lid that must stay shut all the way round; use it with lip_depth 2.8 and a pry_slot (test-printed that way in PLA on a 51 x 27 mm opening: snug, flush, opens with a small screwdriver). A side where an open-top notch or a button cuts the lip away gets no snap."
+            },
+            "snap_short_length": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 150,
+              "description": "plug lids with snap_sides 4: length of the snap tabs on the short sides. Default: a third of the short side, at least 5."
+            },
+            "snap_short_catch": {
+              "type": "number",
+              "minimum": 0.15,
+              "maximum": 1.0,
+              "description": "plug lids with snap_sides 4: how far the ridges on the short sides stick out. Short walls are stiffer, so the default is 0.75 x snap_catch."
+            },
+            "pry_slot": {
+              "type": "string",
+              "enum": [
+                "none",
+                "front",
+                "back",
+                "left",
+                "right"
+              ],
+              "default": "none",
+              "description": "plug lids only: a shallow slot in the middle of one edge of the lid, where it rests on the wall, to open it with a fingernail or a small flat screwdriver. Up to 10 mm long and 0.9 mm high. Put it on a side you can reach, away from an open-top notch, and best on a side that snaps."
             }
           }
         },

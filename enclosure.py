@@ -38,6 +38,7 @@ def resolve(spec: dict) -> dict:
         "pcb": p.get("pcb"), "cutouts": p.get("cutouts", []),
         "din": p.get("mount", {}).get("type", "none") == "din",
         "bar": None,
+        "snap_asked": p.get("lid", {}).get("snap", False), "pry_asked": p.get("lid", {}).get("pry_slot", "none") != "none",
     }
     d["ox"], d["oy"] = d["ix"] + 2 * d["wall"], d["iy"] + 2 * d["wall"]
     d["oz"] = d["floor"] + d["iz"]
@@ -71,6 +72,14 @@ def resolve(spec: dict) -> dict:
         d["snap_len"] = lid.get("snap_length", round(max(d["ix"], d["iy"]) / 3, 1))
         d["snap_catch"] = lid.get("snap_catch", 0.4)
         d["snap_along_x"] = d["ix"] >= d["iy"]
+        # snap_sides 4: the short sides click too. Their walls are stiffer, so their ridges stick out less
+        d["snap_sides"] = lid.get("snap_sides", 2)
+        d["snap_short_len"] = lid.get("snap_short_length", round(max(min(d["ix"], d["iy"]) / 3, 5), 1))
+        d["snap_short_catch"] = lid.get("snap_short_catch", round(0.75 * d["snap_catch"], 2))
+        d["pry"] = lid.get("pry_slot", "none")
+        d["pry_len"] = round(min(PRY_LEN, (d["ix"] if d["pry"] in ("front", "back") else d["iy"]) / 2), 1)
+        d["pry_in"], d["pry_h"] = d["wall"] - PRY_LEDGE, min(PRY_H, d["lid_t"] / 2)
+        d["snap_tabs"], d["snap_blocked"] = _snap_tabs(d) if d["snap"] else ([], [])
     import bar_clip, din   # here, not at the top: they import SCREWS from this module
     if p.get("mount", {}).get("type", "none") == "bar_clip":
         d["bar"] = bar_clip.mount_clip(p["mount"]["bar"])
@@ -106,6 +115,8 @@ TUBE_GAP = 0.4         # tube end to the board's top: with none, a printed lid s
 SNAP_SLIT = 1.0        # slits each side of a snap tab
 SNAP_GROOVE_CLR = 0.15 # groove in the wall: this much bigger than the ridge all round
 SNAP_SLOPE = 1.25      # ridge/groove faces rise 1.25 per 1 out: about 51 degrees, clearly printable
+PRY_LEN, PRY_H = 10.0, 0.9   # slot under the lid's edge for a fingernail or a small screwdriver: length and height
+PRY_LEDGE = 0.6        # wall top left between the pry slot and the inside of the box
 BTN_SLOT = 0.8         # lid button: slot cut round the tongue
 BTN_NUB_R = 1.0        # peg under the pad that pushes the button
 BTN_GAP = 0.5          # peg end to the button's top at rest
@@ -178,20 +189,49 @@ def _snap_prism(length, y_face, out, z_mid, e):
     return extrude(Plane.YZ.offset(-length / 2) * Polygon(*pts, align=None), length)
 
 
-def _along(d, p):
-    return p if d["snap_along_x"] else Rot(0, 0, 90) * p
+def _along(along_x, p):
+    return p if along_x else Rot(0, 0, 90) * p
 
 
-def _snap_sides(d):
-    """(across-coordinate of the inner wall face, out-sign) for the two long sides, world coords."""
-    half = d["iy"] / 2 if d["snap_along_x"] else d["ix"] / 2   # in the along-X frame
-    return [(half, 1), (-half, -1)]
+def _lip_cuts(d, side):
+    """Where the lid's lip is cut away on one side: (from, to) along the wall, cavity coords."""
+    out = []
+    for c in d["cutouts"]:
+        w, h = cutout_wh(c)
+        u, v = c["center"]
+        if c["face"] == side and (c.get("open_top") or v + h / 2 > d["usable_z"] - d["lip_depth"]):
+            out.append((u - w / 2, u + w / 2))
+        elif c["shape"] == "button":
+            u0, u1, v0, v1 = btn_box(c)
+            near = {"left": u0, "right": d["ix"] - u1, "front": v0, "back": d["iy"] - v1}[side]
+            if near - 0.3 < d["lip_band"]:
+                out.append((u0 - 0.3, u1 + 0.3) if side in ("front", "back") else (v0 - 0.3, v1 + 0.3))
+    return out
 
 
-def _snap_zmid_lid(d):
+def _snap_tabs(d):
+    """(tabs, sides left out). The two long sides, and with snap_sides 4 the two short ones as well. A side whose lip
+    is cut away at its middle (an open-top notch, a button's tongue) gets no tab: its ridge would hang in the air."""
+    tabs, blocked = [], []
+    for along_x in (d["snap_along_x"], not d["snap_along_x"])[:2 if d["snap_sides"] == 4 else 1]:
+        long = along_x == d["snap_along_x"]
+        length, catch = (d["snap_len"], d["snap_catch"]) if long else (d["snap_short_len"], d["snap_short_catch"])
+        run, half = (d["ix"], d["iy"] / 2) if along_x else (d["iy"], d["ix"] / 2)
+        for out in (1, -1):          # in the along-X frame; _along() turns +Y into -X
+            side = ("back" if out > 0 else "front") if along_x else ("left" if out > 0 else "right")
+            a, b = run / 2 - length / 2 - SNAP_SLIT, run / 2 + length / 2 + SNAP_SLIT
+            if any(x0 < b and x1 > a for x0, x1 in _lip_cuts(d, side)):
+                blocked.append(side)
+            else:
+                tabs.append({"side": side, "along_x": along_x, "face": out * half, "out": out, "len": length,
+                             "catch": catch, "run": run})
+    return tabs, blocked
+
+
+def _snap_zmid_lid(d, catch):
     """Ridge center in lid coords (lid underside z=0, lip below): its lower 45-degree face ends 0.2 mm above
     the lip's tip, so the tip leads it in."""
-    return -d["lip_depth"] + d["snap_catch"] * SNAP_SLOPE + 0.2
+    return -d["lip_depth"] + catch * SNAP_SLOPE + 0.2
 
 
 def _lid_tubes(d):
@@ -414,11 +454,9 @@ def build_base(d) -> Part:
     if d["hdr"]:
         base -= _header_slots(d)
 
-    if d.get("snap"):   # grooves inside the long walls for the lid's snap ridges
-        g = d["snap_catch"] + SNAP_GROOVE_CLR
-        z = d["lid_seat"] + _snap_zmid_lid(d)
-        for face, out in _snap_sides(d):
-            base -= _along(d, _snap_prism(d["snap_len"], face, out, z, g))
+    for t in d.get("snap_tabs", []):   # grooves inside the walls for the lid's snap ridges
+        z = d["lid_seat"] + _snap_zmid_lid(d, t["catch"])
+        base -= _along(t["along_x"], _snap_prism(t["len"], t["face"], t["out"], z, t["catch"] + SNAP_GROOVE_CLR))
 
     for c in d["cutouts"]:
         if c["face"] != "lid":
@@ -463,16 +501,20 @@ def build_lid(d) -> Part:
                 (x0, y0), (x1, y1) = cav(d, u0 - 0.3, v0 - 0.3), cav(d, u1 + 0.3, v1 + 0.3)
                 ring -= Pos((x0 + x1) / 2, (y0 + y1) / 2, -d["lip_depth"] - 1) * Box(x1 - x0, y1 - y0, d["lip_depth"] + 1.5,
                                                                                     align=(C, C, MIN))
-        if d["snap"]:
-            L, e, f, w = d["snap_len"], d["snap_catch"], d["lip_fit"], d["lip_wall"]
-            for face, out in _snap_sides(d):
-                y_out = face - out * f                          # the lip's outside face
-                for end in (-1, 1):                             # slits through the lip at each end of the tab
-                    slit = Pos(end * (L / 2 + SNAP_SLIT / 2), y_out - out * w / 2, -d["lip_depth"] / 2 - 0.5) * Box(
-                        SNAP_SLIT, w + 0.4, d["lip_depth"] + 1)
-                    ring -= _along(d, slit)
-                ring += _along(d, _snap_prism(L - 1.0, y_out, out, _snap_zmid_lid(d), e))
+        for t in d["snap_tabs"]:
+            L, out = t["len"], t["out"]
+            y_out = t["face"] - out * f                         # the lip's outside face
+            for end in (-1, 1):                                 # slits through the lip at each end of the tab
+                slit = Pos(end * (L / 2 + SNAP_SLIT / 2), y_out - out * w / 2, -d["lip_depth"] / 2 - 0.5) * Box(
+                    SNAP_SLIT, w + 0.4, d["lip_depth"] + 1)
+                ring -= _along(t["along_x"], slit)
+            ring += _along(t["along_x"], _snap_prism(L - 1.0, y_out, out, _snap_zmid_lid(d, t["catch"]), t["catch"]))
         lid += ring
+        if d["pry"] != "none":   # a slot in the lid's edge, on the side that rests on the wall: open to the outside
+            along_x, out = d["pry"] in ("front", "back"), 1 if d["pry"] in ("back", "left") else -1
+            edge = (d["oy"] if along_x else d["ox"]) / 2
+            lid -= _along(along_x, Pos(0, out * (edge - d["pry_in"] / 2 + 0.5), -0.5) * Box(
+                d["pry_len"], d["pry_in"] + 1, d["pry_h"] + 0.5, align=(C, C, MIN)))
     for c in d["cutouts"]:
         if c["face"] == "lid" and c["shape"] == "button" and d["pcb"]:
             nub, length = _btn_nub(d, c)

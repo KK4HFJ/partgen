@@ -4,7 +4,7 @@ from pathlib import Path
 import jsonschema, trimesh
 
 SCHEMA = json.loads((Path(__file__).parent / "spec_schema.json").read_text())
-from enclosure import SCREWS
+from enclosure import SCREWS, cutout_wh
 
 
 def validate_spec(spec):
@@ -132,7 +132,6 @@ def design_checks(d):
 
     for c in d["cutouts"]:
         lab = c.get("label", c["face"])
-        from enclosure import cutout_wh
         w, h = cutout_wh(c)
         if c["shape"] == "radio_tower":
             import icons
@@ -166,7 +165,6 @@ def design_checks(d):
                              "will be pressed")
             for o in d["cutouts"]:
                 if o is not c and o["face"] == "lid":
-                    from enclosure import cutout_wh
                     ow, oh = cutout_wh(o)
                     if o["shape"] == "button":
                         a0, a1, b0, b1 = btn_box(o)
@@ -224,10 +222,41 @@ def design_checks(d):
     if d["csk"] and d["lid_t"] < (d["lid_screw"]["head"] - d["lid_screw"]["clear"]) / 2 + 0.6:
         warns.append("Lid is thin for a countersunk screw head: make it thicker or use a smaller screw")
     if d["plug"]:
-        warns.append(f"Plug lid: held only by friction, the lip {d['lip_fit']} mm inside the walls all round. "
-                     "If it's too tight or loose after a test print, change lid.lip_fit")
+        if d["snap_tabs"]:
+            warns.append(f"Snap lid: it clicks in on {len(d['snap_tabs'])} side(s) ({', '.join(t['side'] for t in d['snap_tabs'])}). "
+                         "If it's too tight or loose after a test print, change lid.lip_fit or lid.snap_catch")
+        else:
+            warns.append(f"Plug lid: held only by friction, the lip {d['lip_fit']} mm inside the walls all round. "
+                         "If it's too tight or loose after a test print, change lid.lip_fit")
+        if d["snap"]:
+            for t in d["snap_tabs"]:
+                most = t["run"] - 2 * d["lip_band"] - 2 * 1.0 - 1        # 1.0: the slit at each end of the tab
+                if t["len"] > most:
+                    errs.append(f"The snap tab on the {t['side']} side is {t['len']} mm long, but that side only has room "
+                                f"for {most:.1f} mm: change lid.{'snap_length' if t['along_x'] == d['snap_along_x'] else 'snap_short_length'}")
+                if d["wall"] - t["catch"] - 0.15 < 0.8:
+                    errs.append(f"The snap groove leaves less than 0.8 mm of the {t['side']} wall: make the wall thicker "
+                                "or the catch smaller")
+                if t["catch"] * 2.5 + 0.2 > d["lip_depth"]:
+                    errs.append(f"The snap ridge on the {t['side']} side is taller than the lip: make lid.lip_depth at least "
+                                f"{t['catch'] * 2.5 + 0.2:.1f} mm, or the catch smaller")
+            if d["snap_blocked"]:
+                (warns if d["snap_tabs"] else errs).append(
+                    f"No snap on the {' and '.join(d['snap_blocked'])} side: an opening or a button cuts the lid's lip away there")
+            if d["snap_sides"] == 4 and d["pry"] == "none":
+                warns.append("A lid that snaps in on all sides is hard to open by hand: add lid.pry_slot")
+        if d["pry"] != "none":
+            if d["pry_in"] < 0.6:
+                errs.append("The wall is too thin for a pry slot: make it at least 1.2 mm")
+            side = d["ix"] if d["pry"] in ("front", "back") else d["iy"]
+            if any(c["face"] == d["pry"] and c.get("open_top") and abs(c["center"][0] - side / 2) < (cutout_wh(c)[0] + d["pry_len"]) / 2
+                   for c in d["cutouts"]):
+                errs.append(f"The pry slot is over an open-top notch on the {d['pry']} side, so there's no wall to pry "
+                            "against: put lid.pry_slot on another side")
         if any(c.get("open_top") for c in d["cutouts"] if c["face"] != "lid"):
             warns.append("The lid's lip is cut away where an open-top notch is, so the notch stays open there")
+    elif d["pry_asked"] or d["snap_asked"]:
+        warns.append("lid.snap and lid.pry_slot only work with lid style plug, so they were left out")
     if d["flush"]:
         if not d["ledge"] and max(ix, iy) > 60:
             warns.append(f"Flush lid {max(ix, iy):.0f} mm long rests only on the corner posts and may flex: add a ledge")

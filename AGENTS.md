@@ -76,7 +76,9 @@ README.md has the full file table. In short:
 - `spec_schema.json`: the spec contract.
 - `families.py`: registry of part families (`enclosure`, `plate`, `bar_clip`).
 - `enclosure.py`: the enclosure family. `resolve()` turns the spec into derived dimensions (`d`), then
-  `build_base()`, `build_lid()`, `views()` and `assembly()` do the rest.
+  `build_base()`, `build_lid()`, `views()` and `assembly()` do the rest. The snap lid's numbers (`SNAP_*`, `PRY_*`, and the
+  defaults for `lip_fit` and `snap_catch`) are from lids that were printed and fit, so don't change them without a new
+  test print.
 - `plate.py`, `din.py`: the plate family and the DIN-rail clip.
 - `bar_clip.py`: the bar clip family, and the bar clip that boxes and plates use as a mount. Its snap numbers (`CATCH`,
   `SQUEEZE`, `PLAY`, `GAP`) are from a clip that was printed and fits, so don't change them without a new test print.
@@ -97,7 +99,7 @@ README.md has the full file table. In short:
 - `n8n/`: sanitized workflow exports.
 - `examples/`: specs. `esp32_s3_headers_box.json` is from a measured, test-printed board. The DevKit specs
   are from one measured DevKit (the snug box is test-printed and fits). `bar_clip_fit_test.json` is test-printed on a
-  measured MK3S+ crossbar. The relay + PIR plates are
+  measured MK3S+ crossbar. `snap_lid_fit_test.json` copies the closure of a printed one-off case. The relay + PIR plates are
   illustrations with placeholder dimensions.
 
 ## Making a change
