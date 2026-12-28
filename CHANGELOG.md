@@ -2,9 +2,10 @@
 
 All notable changes to partgen. Dates are when the version was tagged.
 
-## Unreleased
+## 1.3.0 (2026-12-28)
 
-There are no new packages. After you update, restart the service. Specs you already have build the same parts as before.
+Lids that snap in on all four sides, and a slot to open them. There are no new packages. After you update, restart the
+service. Specs you already have build the same parts as before.
 
 ### New
 
