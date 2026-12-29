@@ -2,6 +2,14 @@
 
 All notable changes to partgen. Dates are when the version was tagged.
 
+## Unreleased
+
+### Changed
+
+- The example of a bar clip that carries a board (`examples/board_bar_clip.json`) is now an illustration with made-up
+  sizes. It replaces `gy521_bar_clip.json`. The feature itself hasn't changed.
+- The chat page's agent knows push-in lids, the four-sided snap and the pry slot.
+
 ## 1.3.0 (2026-12-28)
 
 Lids that snap in on all four sides, and a slot to open them. There are no new packages. After you update, restart the

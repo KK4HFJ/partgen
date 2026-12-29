@@ -62,7 +62,7 @@ def variants():
         mount={"type": "bar_clip", "bar": {"thickness": 6.4, "height": 40.2}}))
     yield "bar clip, small bar", changed("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 4, "height": 25}))
     yield "bar clip, big bar", changed("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 12, "height": 80}, width=20))
-    yield "bar clip, board on its defaults", changed("gy521_bar_clip", lambda p: p.update(
+    yield "bar clip, board on its defaults", changed("board_bar_clip", lambda p: p.update(
         {"board": {"holes_apart": 20, "hole_screw": "M2.5"}, "width": 27.5}))
     for face in ("front", "back", "left", "right"):
         yield f"off-center hole in the {face} wall", changed("esp32_devkit_box", lambda p: p.update(
@@ -106,7 +106,7 @@ def faults():
     yield ("press peg too long", *bad(EX[snug], lambda p: first(p, "lid", "button").update(
         press_height=first(p, "lid", "button")["press_height"] - 0.5)))
     yield ("plate standoff 0.3 mm off", *bad(EX[plt], lambda p: p["boards"][0]["offset"].__setitem__(1, p["boards"][0]["offset"][1] + 0.3)))
-    clip, gy = "bar_clip_fit_test", "gy521_bar_clip"
+    clip, gy = "bar_clip_fit_test", "board_bar_clip"
     yield ("bar clip 0.2 mm too tall", *bad(EX[clip], lambda p: p["bar"].update(height=p["bar"]["height"] + 0.2)))
     yield ("bar clip 0.2 mm too thin", *bad(EX[clip], lambda p: p["bar"].update(thickness=p["bar"]["thickness"] - 0.2)))
     yield ("clip's board holes 0.3 mm too far apart", *bad(EX[gy], lambda p: p["board"].update(
@@ -234,8 +234,8 @@ def test_bar_clip_design_checks():
         fam = families.get(EX[name])
         return fam.design_checks(fam.build(changed(name, fn))[0])[0]
     assert errors("bar_clip_fit_test", lambda p: p.update(bar={"thickness": 3, "height": 20})) == []
-    assert errors("gy521_bar_clip", lambda p: p.update(width=17)), "a clip too narrow for its board"
-    assert errors("gy521_bar_clip", lambda p: p["board"].update(screw_depth=6.5)), "screws that reach the bar"
+    assert errors("board_bar_clip", lambda p: p.update(width=17)), "a clip too narrow for its board"
+    assert errors("board_bar_clip", lambda p: p["board"].update(screw_depth=6.5)), "screws that reach the bar"
     assert errors("esp32_devkit_box_bar", lambda p: p["inner"].update(x=34)), "a box smaller than its clip"
     for bad in ({"type": "bar_clip"}, {"type": "din", "bar": {"thickness": 6.4, "height": 40.2}}):
         try:

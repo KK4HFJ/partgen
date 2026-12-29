@@ -163,7 +163,7 @@ partgen makes three part families so far:
   0.1 mm. A long lip hooks over the top edge, a low catch clicks under the bottom edge, and a small pad presses on the
   back so it doesn't rattle. Push the tail up to take it off. It's one printed part, and it works three ways:
   - **plain** (`examples/bar_clip_fit_test.json`): 8 mm wide, about 2 g. Print this first for any new bar;
-  - **with a `board`** (`examples/gy521_bar_clip.json`): two screws hold a small board, such as a vibration sensor,
+  - **with a `board`** (`examples/board_bar_clip.json`, an illustration): two screws hold a small board, such as a sensor,
     right behind the pad that presses on the bar. `parts_from_hole` keeps the seats off small parts under the board;
   - **under a box or plate** (`mount.type: "bar_clip"`, `examples/esp32_devkit_box_bar.json`): the clip is a separate
     part that takes two M3 screws from inside, like the DIN clip.
@@ -198,7 +198,7 @@ views, registered in `families.py`.
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the same clip with a GY-521 sensor, and the DevKit box hung on it (these two not printed yet), and a fit test for a lid that snaps in on all four sides. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the DevKit box hung on it (not printed yet), an illustration of the clip carrying a small board, and a fit test for a lid that snaps in on all four sides. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `CHANGELOG.md` | What changed in each version. |
 | `docs/screenshots/` | The images in this README. |
@@ -272,7 +272,7 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
   - The four-sided snap lid (`examples/snap_lid_fit_test.json`): the same lip, ridges, grooves and pry slot were printed in
     PLA on a one-off case with the same 50.8 x 27.1 mm opening (28 Dec 2026). The fit was perfect, the lid
     sits flush, and it would be hard to take off without the slot. partgen's own version of it hasn't been printed yet, and neither have other sizes, PETG or ASA.
-  - The relay + PIR plate is an illustration: its board sizes and hole positions are placeholders.
+  - The relay + PIR plate and the clip with a board are illustrations: their sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for
   your printer.
@@ -281,4 +281,5 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). What you design with partgen is yours, to sell if you like. Finished designs the author
+publishes elsewhere, such as on Printables, have their own licenses.

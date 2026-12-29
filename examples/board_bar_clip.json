@@ -1,0 +1,24 @@
+{
+  "family": "bar_clip",
+  "name": "board_bar_clip",
+  "intent": "A clip for a flat bar that carries a small board on two screws, right behind the pad that presses on the bar. An illustration: the bar and board sizes are made up, so measure your own. Not printed.",
+  "params": {
+    "bar": {
+      "thickness": 5.0,
+      "height": 35.0
+    },
+    "width": 28,
+    "board": {
+      "label": "SENSOR",
+      "holes_apart": 18.0,
+      "hole_screw": "M3",
+      "standoff_height": 4,
+      "screw_depth": 5.5,
+      "parts_from_hole": 2.0
+    }
+  },
+  "print": {
+    "material": "PLA",
+    "strength": "strong"
+  }
+}
