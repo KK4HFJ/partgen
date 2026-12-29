@@ -1,7 +1,7 @@
 {
   "family": "enclosure",
   "name": "esp32_devkit_box_bar",
-  "intent": "The same DevKit box, hung on the top crossbar of a Prusa MK3S+ frame with the snap-on bar clip instead of the DIN clip. The clip's snap is test-printed; this box on it is not.",
+  "intent": "The same DevKit box, hung on the top crossbar of a Prusa MK3S+ frame with the snap-on bar clip instead of the DIN clip. The clip is test-printed, and an ESP32-S3 case hangs on one like it; this box hasn't been printed.",
   "params": {
     "inner": {
       "x": 70,

@@ -198,7 +198,7 @@ views, registered in `families.py`.
 | `tools/chat_upload_regression.py` | End-to-end check of the chat page: a full-size phone photo (and optionally a PDF), then two text-only turns; fails if the agent denies a file it was sent. |
 | `tools/install-service.ps1` | Installs the service as a Windows service with NSSM. |
 | `n8n/` | The n8n workflows: the chat web page with the agent, three helpers, and the optional print alerts (Slack or Telegram). See [n8n/README.md](n8n/README.md). |
-| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the DevKit box hung on it (not printed yet), an illustration of the clip carrying a small board, and a fit test for a lid that snaps in on all four sides. |
+| `examples/` | A dual USB-C ESP32-S3 box held by its headers (measured and test-printed); 30-pin ESP32 DevKit boxes from a measured board (lid on top, flush, on a DIN clip, with jumper slots under its headers, and a snug one with a plug lid, snap, button presses and a tower vent, test-printed); and an illustration: a relay + PIR plate with corner holes and with a DIN clip. Also a bar clip for a Prusa MK3S+ crossbar (test-printed), the DevKit box hung on it (this box hasn't been printed, but an ESP32-S3 case on the same kind of clip has), an illustration of the clip carrying a small board, and a fit test for a lid that snaps in on all four sides. |
 | `AGENTS.md` | Instructions for an AI coding agent: setup steps, ground rules, how to change and verify partgen. |
 | `CHANGELOG.md` | What changed in each version. |
 | `docs/screenshots/` | The images in this README. |
@@ -272,6 +272,10 @@ The two workflows and the OctoPrint settings are in [n8n/README.md](n8n/README.m
   - The four-sided snap lid (`examples/snap_lid_fit_test.json`): the same lip, ridges, grooves and pry slot were printed in
     PLA on a one-off case with the same 50.8 x 27.1 mm opening (28 Dec 2026). The fit was perfect, the lid
     sits flush, and it would be hard to take off without the slot. partgen's own version of it hasn't been printed yet, and neither have other sizes, PETG or ASA.
+  - The bar clip on a Prusa MK3S+ crossbar: the fit test, a one-off sensor mount and a one-off ESP32-S3 case that hangs on
+    the same kind of clip were printed in PLA and are on the printer (29 Dec 2026). They're
+    [on Printables](https://www.printables.com/model/1986796-snap-on-vibration-sensor-package-for-the-prusa-mk3), under
+    their own license. The DevKit box example on this clip (`examples/esp32_devkit_box_bar.json`) hasn't been printed.
   - The relay + PIR plate and the clip with a board are illustrations: their sizes and hole positions are placeholders.
   DevKit clones differ, so measure your own board before you print (calipers, or its datasheet).
 - Print the example once and tune the screw pilot sizes (`SCREWS` in `enclosure.py`) and `clearance` for
